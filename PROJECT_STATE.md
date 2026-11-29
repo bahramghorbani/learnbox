@@ -1,10 +1,21 @@
 # LearnBox stable project state
 
-**Last reviewed:** 2026-11-27 (support-ticket production release)
+**Last reviewed:** 2026-11-29 (Learner dictionary-search production release)
 
 ## Release position
 
 **Web/PWA v1 is LIVE and CLOSED.** Public activation completed 2026-09-28.
+
+### Learner v1.8.0 — deployed 2026-11-29
+
+| Fact          | Value                                                                                                                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Release       | [`learner/v1.8.0`](https://github.com/bahramghorbani/learnbox/releases/tag/learner/v1.8.0)                                                                                                                                |
+| Source commit | `f3e38ca0f79b5eea2bc3cdf40c61db3d15d5f19d` (PR #605)                                                                                                                                                                      |
+| Running image | Learner `sha256:5d28666aff0570852f2e0bde34bcc04a9ab46383b0fca58df0a46132076742a5`                                                                                                                                        |
+| Verification  | Container healthy; OCI revision and runtime source equal the release commit; learner root and health returned `200`; anonymous dictionary search returned `401` with `private, no-store`                              |
+| Scope         | Dictionary matches already saved by the learner remain visible with an explicit owned-word state; data, schema and learner accounts were not changed                                                                       |
+| Rollback      | Learner `learnbox-app:rollback-20261129T084957Z`; compose backup `compose.yaml.bak-pre-dictionary-search-20261129T085959Z` retained on the Iran host                                                                     |
 
 ### Learner v1.7.1 — deployed 2026-11-27
 
@@ -173,7 +184,7 @@ Products version independently; `docs/release/VERSIONING.md` is the authoritativ
 
 | Product     | Version on `main` | Tag namespace    | Latest release / store state                                                    |
 | ----------- | ----------------- | ---------------- | ------------------------------------------------------------------------------- |
-| Learner PWA | `1.7.1`           | `learner/vX.Y.Z` | `learner/v1.7.1`; Production image `sha256:52df34a6…`, healthy                  |
+| Learner PWA | `1.8.0`           | `learner/vX.Y.Z` | `learner/v1.8.0`; Production image `sha256:5d28666a…`, healthy                  |
 | Admin Web   | `1.5.0`           | `admin/vX.Y.Z`   | `admin/v1.5.0`; Production image `sha256:a906ab1b…`, healthy                    |
 | Landing     | `1.0.1`           | `landing/vX.Y.Z` | `landing/v1.0.1`; Production image `sha256:e7f7bcea…`, healthy                  |
 | Android     | `0.1.2+3`         | `android/vX.Y.Z` | `android/v0.1.2`; live on Myket, disabled on Café Bazaar (Play Protect) → 0.1.1 |

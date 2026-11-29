@@ -11,6 +11,15 @@ continues that numbering under `learner/v…`. Admin Web's first release is `adm
 A deployment is not a release. A component may run in Production without appearing in this file;
 its deployment evidence belongs in `docs/release/` and its live facts in `PROJECT_STATE.md`.
 
+## learner/v1.8.0 — جست‌وجوی یکپارچهٔ دیکشنری و واژه‌ها (released 2026-11-29)
+
+Release commit `f3e38ca0f79b5eea2bc3cdf40c61db3d15d5f19d`, image
+`sha256:5d28666aff0570852f2e0bde34bcc04a9ab46383b0fca58df0a46132076742a5`.
+
+- نتیجه‌ای که پیش‌تر در واژه‌های کاربر وجود داشت، دیگر بی‌صدا از جست‌وجوی دیکشنری حذف نمی‌شود و وضعیت آن روشن است.
+- نتایج دیکشنری و واژه‌های شخصی در یک مسیر قابل‌فهم، همراه با حالت‌های بارگذاری، خالی و خطا نمایش داده می‌شوند.
+- دادهٔ دیکشنری، حساب کاربر و schema پایگاه‌داده تغییری نکرده‌اند.
+
 ## learner/v1.7.1 — اصلاح فرم و تأیید تیکت (released 2026-11-27)
 
 Release commit `e8bd620051758b2dc7d9fbc62ec3c477f27b3d48`, image
