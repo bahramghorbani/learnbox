@@ -52,6 +52,7 @@ import { ProgressScreen } from './components/ProgressScreen';
 import { StoreScreen } from './components/StoreScreen';
 import { PaymentResultScreen } from './components/PaymentResultScreen';
 import { SupportivePlusOffer } from './components/SupportivePlusOffer';
+import { DictionarySection } from './components/DictionarySection';
 import { personalWordLimit } from './product-experience';
 import { resolveSupportivePlusOffer } from './paywall';
 import { buildStartMediaSources, resolveStartMediaMode, type StartMediaMode } from './start-media';
@@ -1409,6 +1410,16 @@ export function LearnerHome({
               </button>
             ))}
           </div>
+          <DictionarySection
+            query={wordQuery}
+            ownedGerman={
+              new Set(
+                [...canonicalStartWords, ...personalWords].map((word) =>
+                  word.german.toLocaleLowerCase(),
+                ),
+              )
+            }
+          />
           <p className="words-count">{visibleWordCount} واژه برای مرور</p>
           {visibleWordCount === 0 && wordQuery ? (
             <div className="words-empty-result">
