@@ -227,6 +227,35 @@ describe('learner core flows', () => {
     expect(rendered.text()).toContain('28 از 30 واژهٔ شخصی');
   });
 
+  it('shows dictionary results in the live Words screen when no owned word matches', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url === '/api/learner/saved-words') return json({ lemmas: [] });
+        if (url.includes('/api/learner/dictionary/search?q=')) {
+          return json({
+            head: 'فارسی به آلمانی',
+            hits: [{ lemma: 'Motor', article: 'der', fa: 'موتور' }],
+          });
+        }
+        return json({});
+      }),
+    );
+    rendered = await renderLearner();
+    await rendered.signInLocally();
+    await rendered.clickButton('ادامه');
+    await rendered.clickButton('واژه‌ها');
+
+    await rendered.searchWords('موتور');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+
+    expect(rendered.text()).toContain('نتایج دیکشنری');
+    expect(rendered.text()).toContain('Motor');
+    expect(rendered.text()).toContain('موتور');
+  });
+
   it('shows a truthful empty result when a search matches no words', async () => {
     rendered = await renderLearner();
     await rendered.signInLocally();
@@ -432,6 +461,15 @@ async function clickButtonStartingWith(container: HTMLElement, label: string): P
   );
   if (!button) throw new Error(`Button not found: ${label}`);
   await act(async () => button.click());
+}
+
+function json(value: unknown) {
+  return Promise.resolve(
+    new Response(JSON.stringify(value), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
 }
 
 function installLocalStorage() {
