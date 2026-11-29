@@ -214,11 +214,11 @@ export function WordsScreen({ onNavigate, onStartReview }: WordsScreenProps) {
         {/* Search + Sort */}
         <div className="words-v2-controls">
           <label className="words-v2-search">
-            <span className="sr-only">جست‌وجوی واژه</span>
+            <span className="sr-only">جست‌وجوی واژه‌ها و دیکشنری</span>
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="جست‌وجوی واژه..."
+              placeholder="جستجوی واژه‌های من و دیکشنری آلمانی–فارسی..."
             />
             <span aria-hidden="true">⌕</span>
           </label>
@@ -258,7 +258,7 @@ export function WordsScreen({ onNavigate, onStartReview }: WordsScreenProps) {
           <div className="words-v2-loading">در حال بارگذاری...</div>
         ) : sortedWords.length === 0 ? (
           <div className="words-v2-empty">
-            {searchQuery ? 'واژه‌ای پیدا نشد.' : 'هنوز واژه‌ای فعال نشده.'}
+            {searchQuery ? 'در واژه‌های من، نتیجه‌ای پیدا نشد.' : 'هنوز واژه‌ای فعال نشده.'}
           </div>
         ) : (
           <div className="words-v2-list">
@@ -290,7 +290,10 @@ export function WordsScreen({ onNavigate, onStartReview }: WordsScreenProps) {
         )}
       </section>
 
-      <DictionarySection ownedGerman={new Set(words.map((w) => w.german.toLowerCase()))} />
+      <DictionarySection
+        query={searchQuery}
+        ownedGerman={new Set(words.map((word) => word.german.toLocaleLowerCase()))}
+      />
 
       {/* Word detail modal */}
       {selectedWord && (
