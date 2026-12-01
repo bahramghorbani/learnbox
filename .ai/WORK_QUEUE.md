@@ -5,6 +5,19 @@ start. Historical tasks remain for traceability and must not be duplicated.
 
 ## Active work registry
 
+### All-pack subscriptions — owner-authorized grouped implementation (2026-12-01)
+
+- Executor: parent supervisor; independent reviewers are read-only.
+- Branch: `feature/all-pack-subscriptions`; base `cb7a6ae1579ff2903f7a92f8e2995bc5e2235824`.
+- Scope and acceptance: [approved plan](../docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md).
+- First boundary: immutable Admin prices, protected API/UI and actual PostgreSQL safety tests.
+- Follow-up boundaries: independent temporary access and atomic fulfillment; web checkout and
+  learner banner/Admin monitoring; Bazaar/Sibapp lifecycle and native compatibility.
+- Preserve permanent pack rights, progress, existing checkout and all default-off activation gates.
+- Prohibited without separate owner approval: live migration, external catalog changes, real
+  payment, store submission, Production deployment/activation, tag and public release.
+- Status: pricing slice independently reviewed and full local check/build verified; PR and exact-head CI pending. Subsequent implementation slices remain pending.
+
 ### Current release execution
 
 - **S0 — 30-day finish-line reset:** accepted in PR #278 at `34d0d6dbd85bb42c07a8aaee1576505b0eb8db72`. Official Web/PWA-first v1.0 has no fixed calendar date (date removed 2026-10-04; owner decides it later); Android, commerce and premium packs are v1.1+.

@@ -96,11 +96,16 @@ if [ "$TARGET" = admin ]; then
   fi
   admin_config_file="$BUILD_DIR/admin-release-build.env"
   git show "$SOURCE_SHA:$ADMIN_RELEASE_CONFIG" > "$admin_config_file"
-  unset NEXT_PUBLIC_LEARNBOX_ADMIN_PASSKEY_UI_ENABLED NEXT_PUBLIC_LEARNBOX_ADMIN_OTP_UI_ENABLED NEXT_PUBLIC_LEARNBOX_ADMIN_SUPPORT_TICKETS_ENABLED
+  unset NEXT_PUBLIC_LEARNBOX_ADMIN_PASSKEY_UI_ENABLED NEXT_PUBLIC_LEARNBOX_ADMIN_OTP_UI_ENABLED NEXT_PUBLIC_LEARNBOX_ADMIN_SUPPORT_TICKETS_ENABLED NEXT_PUBLIC_LEARNBOX_SUBSCRIPTION_ADMIN_UI_ENABLED
   set -a; . "$admin_config_file"; set +a
   PASSKEY_UI="${NEXT_PUBLIC_LEARNBOX_ADMIN_PASSKEY_UI_ENABLED:-}"
   OTP_UI="${NEXT_PUBLIC_LEARNBOX_ADMIN_OTP_UI_ENABLED:-}"
   TICKETS_UI="${NEXT_PUBLIC_LEARNBOX_ADMIN_SUPPORT_TICKETS_ENABLED:-}"
+  SUBSCRIPTION_UI="${NEXT_PUBLIC_LEARNBOX_SUBSCRIPTION_ADMIN_UI_ENABLED:-}"
+  if [ "$SUBSCRIPTION_UI" != true ]; then
+    echo "build-admin-image: $ADMIN_RELEASE_CONFIG must compile subscription pricing UI explicitly true; runtime activation remains separate" >&2
+    exit 2
+  fi
   if [ "$PASSKEY_UI" != true ] || [ "$OTP_UI" != true ]; then
     echo "build-admin-image: $ADMIN_RELEASE_CONFIG must keep Passkey and OTP UI exactly 'true'" >&2
     exit 2
@@ -175,6 +180,7 @@ else
   FLAG_ARGS+=(--build-arg "NEXT_PUBLIC_LEARNBOX_ADMIN_PASSKEY_UI_ENABLED=$PASSKEY_UI")
   FLAG_ARGS+=(--build-arg "NEXT_PUBLIC_LEARNBOX_ADMIN_OTP_UI_ENABLED=$OTP_UI")
   FLAG_ARGS+=(--build-arg "NEXT_PUBLIC_LEARNBOX_ADMIN_SUPPORT_TICKETS_ENABLED=$TICKETS_UI")
+  FLAG_ARGS+=(--build-arg "NEXT_PUBLIC_LEARNBOX_SUBSCRIPTION_ADMIN_UI_ENABLED=$SUBSCRIPTION_UI")
 fi
 
 IMAGE_TAG="learnbox-$TARGET:${SOURCE_SHA:0:7}-${TAG_SUFFIX}"
@@ -445,6 +451,8 @@ rendered="$(docker run --rm --network none --platform "$PLATFORM" --entrypoint s
   'cat /app/apps/admin/.next/server/app/index.html 2>/dev/null' || true)"
 rendered_has() { printf '%s' "$rendered" | grep -cF -- "$1" || true; }
 
+check "subscription pricing UI compiled (not runtime activation)" present \
+  "$([ "$(rendered_has 'data-admin-subscription-pricing-ui-enabled="true"')" != 0 ] && echo present || echo absent)"
 check "root page is prerendered into the image" present \
   "$([ -n "$rendered" ] && echo present || echo absent)"
 check "shipped authentication mode is server-passkey" present \

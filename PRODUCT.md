@@ -18,7 +18,13 @@ A Persian-first, calm and effective way to learn German vocabulary through activ
 
 ## Commercial model
 
-The app is free to download. The free A1 starter pack is included. Premium packs are one-time vocabulary products initially; subscriptions are deferred until the one-time pack model is proven.
+The app is free to download. The free A1 starter pack is included. Premium pack purchases remain
+permanent. The owner additionally approved account-wide subscriptions for exactly 180/365 days
+(2026-12-01): initial Admin-entered prices are 550,000/995,000 tomans, with immutable historical
+purchase terms. Implementation is phased and not active; see
+[`ALL_PACK_SUBSCRIPTIONS_PLAN.md`](docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md) and current capability
+status. Web/Zarinpal, Cafe Bazaar and Sibapp use their own verified lifecycle; Myket does not offer
+subscription sales.
 
 Payment is platform-specific:
 

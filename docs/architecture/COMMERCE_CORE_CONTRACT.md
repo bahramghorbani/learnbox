@@ -10,6 +10,15 @@
 > Cafe Bazaar gets only the interface and identifiers below. Subscriptions, coupons, wallet,
 > settlement, refunds automation and any other sales model are out of scope.
 
+## Approved extension — 2026-12-01
+
+The owner-approved [subscription plan](../planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md) extends, not
+rewrites, the single-pack model below. Subscription price history is independent of pack prices;
+future order snapshots and temporary rights must not fabricate permanent `user_packs` rows.
+This first slice supplies immutable Admin price versions only, not subscription fulfillment or
+activation. Historical v1 scope exclusions below remain the record of that contract, not a veto
+on the separately approved extension. Production and external-provider gates remain closed.
+
 ## 1. What exists today (evidence: repository at `50aed560`)
 
 | Concern                        | Current home                            | Notes                                                                                                                                                                                        |

@@ -23,6 +23,10 @@ type Entry =
   | { category: 'hard-disabled' };
 
 const INVENTORY: Record<string, Entry> = {
+  'app/api/store/subscription-prices/route.ts': {
+    category: 'delegated',
+    guardIn: 'lib/server/admin-subscription-prices-routes.ts',
+  },
   'app/api/auth/add-passkey/verify/route.ts': {
     category: 'guarded',
     authMarker: 'loadAdminSession(',

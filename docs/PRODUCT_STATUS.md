@@ -12,6 +12,20 @@
 - **Planned:** approved direction, not implemented as a release feature.
 - **Out of scope:** not part of the current product release.
 
+## All-pack subscriptions — 2026-12-01 (implementation slice, not active)
+
+- **Partial, default-off:** Admin price versions for exact 180/365-day periods, append-only
+  PostgreSQL writes with compare-and-swap, replay safety, atomic audit and protected pricing/history
+  UI. Evidence: `subscription-prices-db.test.ts`, `subscription-prices-routes.test.ts` and
+  `subscription-pricing-panel.test.tsx` in `apps/admin/test/`; local check/build and independent
+  review passed; exact-head CI/merge pending.
+- **Approved prices, not automatic seeds:** 550,000 and 995,000 tomans respectively, entered via
+  Admin. Approved product and price-protection policy: [plan](planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md).
+- **Not implemented in this slice:** paid temporary rights, expiry-aware learning/media/offline,
+  subscription checkout, Store banner, subscriber monitoring, native renewal/restore.
+- **Not activated:** no live schema/config change, no SKU created, no paid purchase, no release.
+  Existing permanent pack purchases remain separate. Myket must not offer subscription sales.
+
 ## Public dictionary — 2026-11-04
 
 - **German–Persian dictionary (`learnboxapp.com/dictionary`): Owner preview live (noindex, unlinked, not in sitemap).** Owner approved the plan

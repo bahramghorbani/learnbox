@@ -1,0 +1,57 @@
+.panel {
+  display: grid;
+  gap: var(--gap, 16px);
+  padding: 20px;
+  margin-block-end: 20px;
+  border: 1px solid var(--line-soft, #e7e3ff);
+  border-radius: var(--radius-lg, 18px);
+  background: var(--lavender-soft, #f3ecff);
+  color: var(--ink, #16182b);
+  min-width: 0;
+}
+.panel p {
+  line-height: 1.8;
+  margin-block: 4px;
+}
+.editor {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line, #e4e3e9);
+  border-radius: var(--radius, 14px);
+  background: var(--surface, #fff);
+  min-width: 0;
+}
+.editor input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--ink-muted, #64748b);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--surface, #fff);
+  color: var(--ink, #16182b);
+  font: inherit;
+  box-sizing: border-box;
+}
+.panel button {
+  min-height: 44px;
+  margin-inline-end: 8px;
+  margin-block: 4px;
+}
+.panel :focus-visible {
+  outline: 3px solid var(--purple-ink, #4527a0);
+  outline-offset: 3px;
+}
+.panel :global(.btn.primary):not(:disabled) {
+  background: #5b21b6;
+  color: #fff;
+}
+.panel li {
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.panel summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+}

@@ -277,7 +277,7 @@ suite('deployed application version against the expanded schema', () => {
       `SELECT count(*)::int AS n FROM information_schema.tables
         WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
     );
-    // +14: 0039 adds purchase_orders and purchase_order_events; 0040 adds pack-media jobs/items;
+    // +23: 0039 adds purchase_orders and purchase_order_events; 0040 adds pack-media jobs/items;
     // 0045 adds splash_media_objects (database-backed splash storage, no Blob token needed); 0046
     // adds push_subscriptions (daily review-reminder push notification, LB-B19); 0052 adds
     // store_iab_catalog_items for provider SKU mappings; 0053 adds learner_daily_preferences; and
@@ -287,6 +287,7 @@ suite('deployed application version against the expanded schema', () => {
     // dictionary_saved_words (بخش واژگان: a learner's saved dictionary words). 0065 adds
     // admin_otp_challenges and admin_otp_request_events (phone+SMS.ir login, additive alongside
     // the existing Passkey flow, nothing dropped or renamed). 0070 adds support_tickets.
-    expect(expandedTables.rows[0].n - deployedTables.rows[0].n).toBe(22);
+    // 0072 adds immutable subscription_price_versions; no seed, checkout or entitlement change.
+    expect(expandedTables.rows[0].n - deployedTables.rows[0].n).toBe(23);
   });
 });

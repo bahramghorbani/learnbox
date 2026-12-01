@@ -38,6 +38,7 @@ describe('admin deployment contract', () => {
     for (const flag of [
       'NEXT_PUBLIC_LEARNBOX_ADMIN_PASSKEY_UI_ENABLED',
       'NEXT_PUBLIC_LEARNBOX_ADMIN_OTP_UI_ENABLED',
+      'NEXT_PUBLIC_LEARNBOX_SUBSCRIPTION_ADMIN_UI_ENABLED',
     ]) {
       expect(dockerfile).toContain(`ARG ${flag}=false`);
       expect(dockerfile).toContain(`ENV ${flag}=$${flag}`);

@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CpModal } from './AdminModal';
 import { AdminSidebar } from './AdminSidebar';
 import { EmptyState, ErrorState, LoadingState } from './AdminStates';
+import { SubscriptionPricingPanel } from './SubscriptionPricingPanel';
 import { PaymentOperationsPanel } from './PaymentOperationsPanel';
 import { faNum } from './fa-digits';
 import {
@@ -540,6 +541,11 @@ export function StoreListingsWorkspace() {
             </button>
           </div>
         </div>
+
+        {phase === 'ready' &&
+        process.env.NEXT_PUBLIC_LEARNBOX_SUBSCRIPTION_ADMIN_UI_ENABLED === 'true' ? (
+          <SubscriptionPricingPanel />
+        ) : null}
 
         {notice ? (
           <div className="notice mb" role="status" aria-live="polite" data-store-state="saved">

@@ -75,6 +75,11 @@ export function AdminAuthGate({ mode, children }: AdminAuthGateProps) {
       <main
         className="admin-auth-loading"
         data-admin-otp-ui-enabled={otpEnabled ? 'true' : 'false'}
+        data-admin-subscription-pricing-ui-enabled={
+          process.env.NEXT_PUBLIC_LEARNBOX_SUBSCRIPTION_ADMIN_UI_ENABLED === 'true'
+            ? 'true'
+            : 'false'
+        }
       >
         <LoadingState label="در حال بررسی ورود امن…" />
       </main>
