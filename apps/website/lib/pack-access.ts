@@ -55,7 +55,36 @@ export function isLearnerUserId(value: unknown): value is string {
  * cannot share one SELECT. Sharing the PREDICATE is what makes the rule single-sourced; a test
  * asserts every learner query site uses it.
  */
-export function packAccessSql(packAlias: string, userParam: string): string {
+export function subscriptionAccessSql(userParam: string): string {
+  // Omit even the relation reference while disabled: an older deployed schema remains usable.
+  if (process.env.LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED !== 'true') return 'false';
+  return `EXISTS (
+    SELECT 1 FROM subscription_access_periods sap
+    WHERE ${activeSubscriptionPeriodSql(userParam)}
+  )`;
+}
+
+/** Shared row eligibility: authorization and client refresh hints must use the same paid facts. */
+function activeSubscriptionPeriodSql(userParam: string): string {
+  return `sap.user_id = ${userParam}::uuid
+      AND sap.starts_at <= CURRENT_TIMESTAMP AND sap.expires_at > CURRENT_TIMESTAMP
+      AND NOT EXISTS (
+        SELECT 1 FROM subscription_access_revocations sar
+        WHERE sar.period_id = sap.id AND sar.effective_at <= CURRENT_TIMESTAMP
+      )`;
+}
+
+/** Relative DB time, not the device clock. A UI hint only; never an authorization credential. */
+export function subscriptionAccessRemainingMsSql(userParam: string): string {
+  if (process.env.LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED !== 'true') return 'NULL::double precision';
+  return `(SELECT EXTRACT(EPOCH FROM (MAX(LEAST(sap.expires_at,
+      COALESCE((SELECT sar.effective_at FROM subscription_access_revocations sar
+                WHERE sar.period_id = sap.id), sap.expires_at))) - CURRENT_TIMESTAMP)) * 1000
+    FROM subscription_access_periods sap
+    WHERE ${activeSubscriptionPeriodSql(userParam)})`;
+}
+
+export function permanentPackAccessSql(packAlias: string, userParam: string): string {
   return `(
     (
       ${packAlias}.status = 'published' AND ${packAlias}.is_free = true
@@ -68,6 +97,13 @@ export function packAccessSql(packAlias: string, userParam: string): string {
       )
     )
   )`;
+}
+
+/** Canonical authorization combines lasting rights with published-only temporary access. */
+export function packAccessSql(packAlias: string, userParam: string): string {
+  return `(${permanentPackAccessSql(packAlias, userParam)} OR (
+    ${packAlias}.status = 'published' AND ${subscriptionAccessSql(userParam)}
+  ))`;
 }
 
 /**
@@ -120,6 +156,26 @@ export async function canLearnerAccessContentId(
     [contentId, userId],
   );
   return result.rows[0]?.allowed === true;
+}
+
+/** One snapshot decides both authorization and whether access is independent of a subscription. */
+export async function readLearnerContentAccess(
+  pool: Pick<Pool, 'query'>,
+  contentId: string,
+  userId: string,
+): Promise<{ allowed: boolean; lasting: boolean }> {
+  if (!isLearnerUserId(userId)) return { allowed: false, lasting: false };
+  const result = await pool.query<{ allowed: boolean; lasting: boolean }>(
+    `SELECT count(*) > 0 AS allowed,
+            COALESCE(bool_or(${permanentPackAccessSql('p', '$2')}), false) AS lasting
+       FROM cards c
+       JOIN pack_cards pc ON pc.card_id = c.id
+       JOIN packs p ON p.id = pc.pack_id
+       JOIN card_versions cv ON cv.card_id = c.id AND cv.status = 'published'
+      WHERE c.content_id = $1 AND ${packAccessSql('p', '$2')}`,
+    [contentId, userId],
+  );
+  return { allowed: result.rows[0]?.allowed === true, lasting: result.rows[0]?.lasting === true };
 }
 
 /** Point check for a whole pack, by canonical `packs.id` slug. */

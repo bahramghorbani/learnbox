@@ -411,6 +411,28 @@ describe('PostgresContentLifecycleStore publish', () => {
 });
 
 describe('PostgresContentLifecycleStore archive', () => {
+  it.each(['subscription_catalog_availability', 'unrelated_constraint'])(
+    'handles only the specific subscription conflict: %s',
+    async (constraint) => {
+      const conflict = Object.assign(new Error('database guard'), { code: '55000', constraint });
+      const world = readyWorld({ packStatus: 'published' });
+      const client = createClient((sql, params) => {
+        if (sql.includes("UPDATE packs SET status = 'archived'")) throw conflict;
+        return world(sql, params);
+      });
+      const store = new PostgresContentLifecycleStore(poolFor(client));
+      const outcome = store.archivePack({ packId, actorUserId, idempotencyKey });
+      if (constraint === 'subscription_catalog_availability') {
+        await expect(outcome).resolves.toEqual({ status: 'active_subscriptions' });
+      } else {
+        await expect(outcome).rejects.toBe(conflict);
+      }
+      expect(client.calls.map((call) => call.sql)).toContain('ROLLBACK');
+      expect(client.calls.map((call) => call.sql)).not.toContain('COMMIT');
+      expect(auditActions(client.calls)).toEqual([]);
+    },
+  );
+
   it('archives without mutating buyer-visible card versions', async () => {
     const client = createClient(readyWorld({ packStatus: 'published' }));
     const store = new PostgresContentLifecycleStore(poolFor(client));

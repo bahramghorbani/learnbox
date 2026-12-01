@@ -1,6 +1,11 @@
 import type { Pool } from 'pg';
 
-import { isLearnerUserId, packAccessSql, storeCatalogueVisibilitySql } from './pack-access';
+import {
+  isLearnerUserId,
+  packAccessSql,
+  permanentPackAccessSql,
+  storeCatalogueVisibilitySql,
+} from './pack-access';
 
 /**
  * Learner Store read model (Phase 2 / M2.2, read-only).
@@ -26,7 +31,9 @@ export interface StoreCataloguePack {
   commercialSummary: string | null;
   listedAt: Date | null;
   totalCards: number;
-  /** Derived from the canonical content-access rule, never from listing state. */
+  /** Actual access, which may be temporary; never derived from listing state. */
+  hasAccess: boolean;
+  /** Free availability or permanent ownership, never temporary subscription access. */
   owned: boolean;
 }
 
@@ -49,7 +56,8 @@ export async function readStoreCatalogue(
     `SELECT p.id, p.display_name, p.category, p.target_cefr, p.is_free, p.price_tomans,
             sl.featured, sl.display_order, sl.cover_object_key, sl.commercial_summary, sl.listed_at,
             ${PUBLISHED_CARD_COUNT} AS total_cards,
-            ${packAccessSql('p', '$1')} AS owned
+            ${packAccessSql('p', '$1')} AS has_access,
+            ${permanentPackAccessSql('p', '$1')} AS owned
        FROM packs p
        JOIN store_listings sl ON sl.pack_id = p.id
       WHERE ${storeCatalogueVisibilitySql('p', 'sl')}
@@ -69,6 +77,7 @@ export async function readStoreCatalogue(
     commercialSummary: row.commercial_summary ?? null,
     listedAt: row.listed_at ?? null,
     totalCards: Number(row.total_cards ?? 0),
+    hasAccess: row.has_access === true,
     owned: row.owned === true,
   }));
 }
@@ -79,6 +88,7 @@ export interface LearnerPack {
   category: string | null;
   isFree: boolean;
   totalCards: number;
+  accessVia: 'free' | 'permanent' | 'subscription';
   acquisition: string | null;
   acquiredAt: Date | null;
 }
@@ -113,7 +123,9 @@ export async function readLearnerPacks(
     category: row.category ?? null,
     isFree: row.is_free === true,
     totalCards: Number(row.total_cards ?? 0),
-    // An entitlement row wins when present; otherwise access comes from the pack being free.
+    accessVia:
+      row.acquisition_type != null ? 'permanent' : row.is_free === true ? 'free' : 'subscription',
+    // Temporary access does not fabricate a permanent acquisition or timestamp.
     acquisition: row.acquisition_type ?? (row.is_free === true ? 'free' : null),
     acquiredAt: row.acquired_at ?? null,
   }));

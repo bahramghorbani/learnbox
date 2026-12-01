@@ -4,18 +4,45 @@
 
 ## Active work
 
-**All-pack subscriptions — owner-authorized implementation, 2026-12-01; unmerged.** Branch
-`feature/all-pack-subscriptions` starts from `cb7a6ae1579ff2903f7a92f8e2995bc5e2235824`.
-The canonical [approved plan](docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md) records exact
-180/365-day durations and initial prices 550,000/995,000 tomans, entered through Admin rather
-than seeded by a migration. First delivery boundary is append-only pricing, PostgreSQL
-CAS/idempotency/audit, protected GET/POST and a mounted RTL pricing/history panel. Admin candidate
-version is 1.8.0 (new separately gated capability); it is not a published release.
-`LEARNBOX_SUBSCRIPTION_ADMIN_ENABLED` defaults false; the public UI flag only compiles the panel.
-Full local check/build and independent review passed for the pricing slice; required exact-head CI remains pending. These are not deployment/activation evidence.
-Checkout/access/expiry, the learner Store banner, subscriber monitoring and Bazaar/Sibapp lifecycle
-are subsequent approved repository work, not implemented by this pricing slice. No live migration,
-external SKU, paid test, store submission, deploy or activation is authorized here.
+**All-pack subscriptions — RESUMED by owner after hourly limit, 2026-12-01.** Branch
+`feature/subscription-access-core` starts from pricing merge
+`1fd1fc90a6099d0287909004c7b6d6292c98f685` (PR #608). That pricing slice passed all four
+required checks on `e4efaacded50d02b19782d08684af7443c78efca`; the merge tree is identical.
+The [approved plan](docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md) remains authoritative.
+This slice addresses temporary rights separately from permanent ownership, expiry enforcement
+across schedules/frozen plans/Today/media and preservation of learning/payment history.
+Read-only discovery identified schedule/frozen-plan/Today bypasses. Parent verification also
+rejected an unconditional immutable-delete trigger (breaks account deletion), a time-dependent
+index predicate and automatic archived-content denial inconsistent with active-term guarantees.
+Ledger, exact-day expiry/revocation, privacy deletion and serialized catalog-availability guards
+are locally tested; the pre-Store full check/build/74-migration chain passed. Store/library now
+separate actual access from lasting ownership, and real queued-review HTTP regressions preserve
+progress while refusing new events after expiry/revocation. Bounded synthetic-transport browser QA
+covers the existing Store at phone/desktop widths, not deployed checkout. See the
+[checkpoint evidence](docs/evidence/SUBSCRIPTION_ACCESS_IMPLEMENTATION.md).
+Worker v11 now refuses non-public cache reads. Under the exact-true subscription gate, a single
+canonical query distinguishes temporary-only media (private, no-store) from lasting rights;
+flag-off/free/permanent behavior is retained. Temporary card responses carry a DB-relative window;
+the mounted UI pauses expired/revoked temporary cards without deleting progress or queued answers.
+Dual-clock deadlines include request latency and sleep; visible sessions revalidate on focus,
+visibility, cutoff and a bounded interval. A strong independent review found two refresh/account
+races; both were reproduced with five failing tests, then corrected by whole-read generation
+fencing and cookie-owner consistency checks on state/card reads. A further Today preview
+regression was reproduced and repaired without changing frozen sessions. Latest mounted tests
+pass 15/15; strong review closed the read-race findings and bounded presentation follow-up found
+no actionable issue. Legacy already-delivered/cache bytes are not retroactively revoked.
+Docker now accepts disposable writes; no Docker restart, repair or cleanup was performed by this
+work. The native-TLS root run had failed because the dump container could not see its CA path.
+Read-only public-CA mounting plus a synthetic certificate valid for Docker's host alias restores
+the actual restricted backup pg_dump proof (19/19 role tests). A later root run reached 1538 website
+passes but failed an obsolete worker security assertion; that assertion now enforces the safer
+named-cache boundary. Full root check/build/74 migrations then passed on the unchanged staged
+checkpoint. Final integration also wires the default-off access flag through the repository Compose
+and sets Learner candidate 1.9.0 (additive feature); actual Compose tests pass 9/9. Final-candidate
+rerun/CI/merge and atomic fulfillment remain pending. No complete subscription capability is
+claimed. Admin candidate 1.8.0 and pricing/UI remain default-off and unpublished.
+No live migration, external SKU, paid test, store submission, deploy, activation, tag or public
+release is authorized by repository implementation.
 
 **Admin phone sign-in visibility fix — IN REVIEW.** Production still has the OTP server route and
 SMS configuration enabled, but the running Admin artifact was built without

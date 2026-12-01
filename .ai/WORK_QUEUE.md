@@ -8,7 +8,7 @@ start. Historical tasks remain for traceability and must not be duplicated.
 ### All-pack subscriptions — owner-authorized grouped implementation (2026-12-01)
 
 - Executor: parent supervisor; independent reviewers are read-only.
-- Branch: `feature/all-pack-subscriptions`; base `cb7a6ae1579ff2903f7a92f8e2995bc5e2235824`.
+- Branch: `feature/subscription-access-core`; base pricing merge `1fd1fc90a6099d0287909004c7b6d6292c98f685` (PR #608).
 - Scope and acceptance: [approved plan](../docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md).
 - First boundary: immutable Admin prices, protected API/UI and actual PostgreSQL safety tests.
 - Follow-up boundaries: independent temporary access and atomic fulfillment; web checkout and
@@ -16,7 +16,8 @@ start. Historical tasks remain for traceability and must not be duplicated.
 - Preserve permanent pack rights, progress, existing checkout and all default-off activation gates.
 - Prohibited without separate owner approval: live migration, external catalog changes, real
   payment, store submission, Production deployment/activation, tag and public release.
-- Status: pricing slice independently reviewed and full local check/build verified; PR and exact-head CI pending. Subsequent implementation slices remain pending.
+- Resume: owner explicitly authorized continuing after the hourly AI limit and delegated risk-based model selection. Media/no-store, mounted-session expiry, read-owner/generation races and Today preview denial are implemented and independently reviewed; bounded browser cutoff/renewal/denial and RTL/keyboard checks passed. Final candidate full gates and required CI/merge remain.
+- Status: pricing accepted/merged with four required checks green; runtime remains off/unpublished. Access-core slice in progress: ledger/lifecycle, canonical ownership vs access, schedules/frozen-plan/Today expiry, account deletion and archival guarantees; all mutation stays with parent. Checkout/banner/monitoring/native lifecycle remain pending.
 
 ### Current release execution
 

@@ -18,10 +18,24 @@
   PostgreSQL writes with compare-and-swap, replay safety, atomic audit and protected pricing/history
   UI. Evidence: `subscription-prices-db.test.ts`, `subscription-prices-routes.test.ts` and
   `subscription-pricing-panel.test.tsx` in `apps/admin/test/`; local check/build and independent
-  review passed; exact-head CI/merge pending.
+  review and four exact-head CI checks passed; merged as PR #608 at `1fd1fc90a6099d0287909004c7b6d6292c98f685`.
 - **Approved prices, not automatic seeds:** 550,000 and 995,000 tomans respectively, entered via
   Admin. Approved product and price-protection policy: [plan](planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md).
-- **Not implemented in this slice:** paid temporary rights, expiry-aware learning/media/offline,
+- **Access-core in progress, unmerged:** schedule/frozen-plan/Today bypasses reproduced red→green;
+  exact-day ledger/revocation, privacy deletion and catalog-availability guards tested on PostgreSQL.
+  Store/library distinguish temporary access from lasting ownership; queued-review expiry/revocation
+  crosses the real HTTP/service/SQL boundary without altering progress. Bounded component-browser
+  QA is not deployed E2E. Strong source review and mounted/browser expiry proofs are complete for
+  this slice; final-head CI/merge and atomic paid fulfillment remain pending. [Evidence](evidence/SUBSCRIPTION_ACCESS_IMPLEMENTATION.md).
+- **Latest unmerged media checkpoint:** temporary-only network responses use private, no-store
+  under the exact-true access gate; lasting/free and flag-off behavior remains unchanged. Focused
+  tests passed on isolated native PostgreSQL 17.6, including the actual Docker dump (19/19 roles).
+  Whole-read generation/owner checks and Today presentation filtering close reproduced mounted-session
+  races; latest mounted tests pass 15/15. Prior downloaded bytes cannot be retrospectively revoked.
+  The full root check, workspace build and 74-migration validator passed on the pre-version/template
+  checkpoint; the final candidate rerun and required CI remain distinct gates. Learner 1.9.0 is a
+  minor-version candidate for additive temporary account access, not a released version.
+- **Not complete:** paid temporary rights, expiry-aware learning/media/offline,
   subscription checkout, Store banner, subscriber monitoring, native renewal/restore.
 - **Not activated:** no live schema/config change, no SKU created, no paid purchase, no release.
   Existing permanent pack purchases remain separate. Myket must not offer subscription sales.

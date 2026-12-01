@@ -4,7 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { NextResponse } from 'next/server';
 import { authenticateLearner } from '../../../../../lib/learner-auth';
 import { readPublishedCardMedia } from '../../../../../lib/published-card-media';
-import { canLearnerAccessStartContentId } from '../../../../../lib/published-start-card';
+import {
+  canLearnerAccessStartContentId,
+  readLearnerStartContentAccess,
+} from '../../../../../lib/published-start-card';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -72,9 +75,18 @@ export async function GET(
     return NextResponse.json({ error: 'not found' }, { status: 404 });
   }
 
+  let cacheControl = 'private, max-age=31536000, immutable';
   try {
-    // Same canonical boundary as the card itself: published pack AND (free OR entitled).
-    if (!(await canLearnerAccessStartContentId(contentId, session.subject)))
+    // Keep the flag-off path unchanged; temporary rights must not populate a fresh HTTP cache.
+    let allowed: boolean;
+    if (process.env.LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED === 'true') {
+      const access = await readLearnerStartContentAccess(contentId, session.subject);
+      allowed = access.allowed;
+      if (!access.lasting) cacheControl = 'private, no-store';
+    } else {
+      allowed = await canLearnerAccessStartContentId(contentId, session.subject);
+    }
+    if (!allowed)
       return NextResponse.json(
         { error: 'not found' },
         { status: 404, headers: { 'Cache-Control': 'no-store' } },
@@ -129,11 +141,9 @@ export async function GET(
       status: 200,
       headers: {
         'Content-Type': stored.mediaType,
-        // The object key always embeds a fresh random UUID (card-media-storage.ts never
-        // overwrites a key with different bytes), so a given URL's content never changes once
-        // served: safe to let the browser cache it for a year without revalidation. The route
-        // itself still re-checks auth and publication on every request before reaching here.
-        'Cache-Control': 'private, max-age=31536000, immutable',
+        // Preserve the legacy free/permanent policy; temporary-only access is no-store.
+        // Existing unversioned-URL cache entries are not revoked by a new response header.
+        'Cache-Control': cacheControl,
         'X-Content-Type-Options': 'nosniff',
       },
     });
@@ -144,10 +154,9 @@ export async function GET(
     status: 200,
     headers: {
       'Content-Type': contentType,
-      // Starter filenames are versioned (-v1/-v2): a given URL's bytes never change, so this is
-      // safe to cache for a year. A content refresh ships under a new version suffix, which is a
-      // new URL, not a mutation of this one.
-      'Cache-Control': 'private, max-age=31536000, immutable',
+      // Preserve lasting-right behavior; temporary access must not create a reusable cache entry.
+      // A new header cannot remove bytes already cached under this historical URL.
+      'Cache-Control': cacheControl,
     },
   });
 }

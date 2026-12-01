@@ -91,12 +91,16 @@ interface ParsedSnapshot {
  */
 export async function fetchWebLearnerState(
   fetchFn: typeof fetch = fetch,
+  ownerId?: string,
 ): Promise<WebLearnerStateResult> {
   let response: Response;
   try {
     response = await fetchFn('/api/learner/state', {
       method: 'GET',
-      headers: { accept: 'application/json' },
+      headers: {
+        accept: 'application/json',
+        ...(ownerId ? { 'x-learnbox-read-owner': ownerId } : {}),
+      },
       cache: 'no-store',
     });
   } catch {

@@ -52,7 +52,20 @@ assert.ok(serviceWorker.includes("!requestUrl.pathname.startsWith('/api/')"));
 assert.ok(serviceWorker.includes("!event.request.headers.has('Authorization')"));
 assert.ok(serviceWorker.includes("requestUrl.pathname.startsWith('/_next/static/')"));
 assert.ok(serviceWorker.includes('cache.put(event.request, response.clone())'));
-assert.ok(serviceWorker.includes('caches.match(event.request)'));
+assert.ok(
+  serviceWorker.includes('const cache = await caches.open(CACHE_NAME)'),
+  'offline reads must use the current named public-shell cache',
+);
+assert.ok(serviceWorker.includes('cache.match(event.request)'));
+assert.ok(
+  !serviceWorker.includes('caches.match('),
+  'unscoped CacheStorage reads can expose protected bytes left in unrelated/legacy caches',
+);
+const publicReadGuard = serviceWorker.indexOf('if (!isPublicShellRequest) return;');
+assert.ok(
+  publicReadGuard >= 0 && publicReadGuard < serviceWorker.indexOf('event.respondWith('),
+  'non-public requests must bypass all service-worker cache/network interception',
+);
 assert.ok(!serviceWorker.includes('localStorage'), 'service worker must not cache learner state');
 assert.ok(
   serviceWorker.includes("!event.request.headers.has('Authorization')"),

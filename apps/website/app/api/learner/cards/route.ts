@@ -1,6 +1,10 @@
 import { Pool } from 'pg';
 import { authenticateLearner } from '../../../../lib/learner-auth';
-import { packAccessSql } from '../../../../lib/pack-access';
+import {
+  packAccessSql,
+  permanentPackAccessSql,
+  subscriptionAccessRemainingMsSql,
+} from '../../../../lib/pack-access';
 import { requireVerifiedDatabaseTls } from '../../../../../api/dist/database/migration-runner.js';
 
 export const runtime = 'nodejs';
@@ -35,6 +39,9 @@ type Content = {
 export async function GET(request: Request): Promise<Response> {
   const session = await authenticateLearner(request);
   if (!session) return Response.json({ error: 'unauthorized' }, { status: 401, headers });
+  const expectedOwner = request.headers.get('x-learnbox-read-owner');
+  if (expectedOwner !== null && expectedOwner !== session.subject)
+    return Response.json({ error: 'unauthorized' }, { status: 401, headers });
   if (process.env.WEB_LEARNER_STATE_ENABLED !== 'true' || !process.env.DATABASE_URL)
     return Response.json({ error: 'unavailable' }, { status: 503, headers });
   const pool = new Pool({
@@ -43,8 +50,18 @@ export async function GET(request: Request): Promise<Response> {
     connectionTimeoutMillis: 5000,
   });
   try {
-    const result = await pool.query<{ content_id: string; content_json: Content }>(
-      `SELECT cv.content_json->>'id' AS content_id, cv.content_json
+    const subscriptionAware = process.env.LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED === 'true';
+    const accessFields = subscriptionAware
+      ? `, bool_or(${permanentPackAccessSql('p', '$1')}) OVER (PARTITION BY c.id) AS lasting,
+            ${subscriptionAccessRemainingMsSql('$1')} AS remaining_ms`
+      : '';
+    const result = await pool.query<{
+      content_id: string;
+      content_json: Content;
+      lasting?: boolean;
+      remaining_ms?: string | number | null;
+    }>(
+      `SELECT cv.content_json->>'id' AS content_id, cv.content_json ${accessFields}
          FROM cards c
          JOIN pack_cards pc ON pc.card_id = c.id
          JOIN packs p ON p.id = pc.pack_id
@@ -60,7 +77,9 @@ export async function GET(request: Request): Promise<Response> {
     // Every published card of a pack the learner may open (free, or bought — archived packs stay
     // open to buyers). A card in two accessible packs is returned once.
     const seen = new Set<string>();
-    const items = result.rows.flatMap(({ content_id, content_json: c }) => {
+    const temporaryContentIds: string[] = [];
+    let validForMs = Infinity;
+    const items = result.rows.flatMap(({ content_id, content_json: c, lasting, remaining_ms }) => {
       if (
         !/^[a-z0-9-]+$/.test(content_id ?? '') ||
         seen.has(content_id) ||
@@ -71,6 +90,13 @@ export async function GET(request: Request): Promise<Response> {
       )
         return [];
       seen.add(content_id);
+      if (subscriptionAware && lasting !== true) {
+        const remaining = remaining_ms == null ? NaN : Number(remaining_ms);
+        if (!Number.isFinite(remaining) || remaining <= 0)
+          throw new Error('invalid temporary access window');
+        temporaryContentIds.push(content_id);
+        validForMs = Math.min(validForMs, remaining);
+      }
       return [
         {
           id: content_id,
@@ -89,7 +115,15 @@ export async function GET(request: Request): Promise<Response> {
         },
       ];
     });
-    return Response.json({ items }, { headers });
+    return Response.json(
+      {
+        items,
+        ...(temporaryContentIds.length
+          ? { temporaryAccess: { contentIds: temporaryContentIds, validForMs } }
+          : {}),
+      },
+      { headers },
+    );
   } catch {
     return Response.json({ error: 'unavailable' }, { status: 503, headers });
   } finally {

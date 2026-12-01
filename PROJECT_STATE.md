@@ -1,6 +1,18 @@
 # LearnBox stable project state
 
-**Last reviewed:** 2026-11-29 (Learner dictionary-search production release)
+**Last reviewed:** 2026-12-01 (subscription pricing repository merge; no Production change)
+
+## Subscription pricing foundation — merged, not deployed
+
+PR #608 merged at `1fd1fc90a6099d0287909004c7b6d6292c98f685`. Its tree equals the
+reviewed head `e4efaacded50d02b19782d08684af7443c78efca`; all four required checks
+(`quality`, `secrets`, `mobile`, `production-stack`) passed on that exact head. Migration
+0072, append-only prices, protected Admin GET/POST and RTL pricing/history panel are repository
+capabilities only, with default-off gates. No live prices, migration, purchase, deploy, tag or
+release were performed. Admin 1.8.0 is a candidate, not a released version. Subscription access,
+expiry, checkout and native lifecycles are subsequent implementation, not complete capability.
+The lockfile updates cross-spawn to 7.1.2 for the newly published critical advisory; the required
+production audit passes, with three moderate Next.js advisories still unremediated.
 
 ## Release position
 

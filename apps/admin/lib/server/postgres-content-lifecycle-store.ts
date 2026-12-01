@@ -110,6 +110,7 @@ export type PublishPackResult =
   | { status: 'not_found' };
 
 export type ArchivePackResult =
+  | { status: 'active_subscriptions' }
   | { status: 'applied'; deactivatedCardCount: number }
   | { status: 'idempotent' }
   | { status: 'stale'; currentStatus: PackLifecycleStatus }
@@ -891,6 +892,13 @@ export class PostgresContentLifecycleStore {
       return { status: 'applied', deactivatedCardCount: 0 };
     } catch (error) {
       await client.query('ROLLBACK');
+      const conflict = error as { code?: string; constraint?: string } | null;
+      if (
+        conflict?.code === '55000' &&
+        conflict.constraint === 'subscription_catalog_availability'
+      ) {
+        return { status: 'active_subscriptions' };
+      }
       throw error;
     } finally {
       client.release();

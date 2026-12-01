@@ -1,7 +1,7 @@
 /* global caches, self */
 
 const CACHE_PREFIX = 'learnbox-public-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v10`;
+const CACHE_NAME = `${CACHE_PREFIX}v11`;
 const OFFLINE_URL = '/offline.html';
 // Bobo expressions reachable while offline are precached as their RAW public paths.
 // Bobo renders through next/image, so the first request is '/_next/image?url=...' which
@@ -54,6 +54,10 @@ self.addEventListener('fetch', (event) => {
       requestUrl.pathname === '/icon.svg' ||
       requestUrl.pathname === '/manifest.webmanifest');
 
+  // Apply the same boundary to cache READS as writes. Never let a legacy/unrelated
+  // cache satisfy protected APIs, image proxies or authorized/cross-origin requests.
+  if (!isPublicShellRequest) return;
+
   event.respondWith(
     fetch(event.request)
       .then((response) => {
@@ -63,9 +67,10 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(async () => {
-        const cached = await caches.match(event.request);
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(event.request);
         if (cached) return cached;
-        if (event.request.mode === 'navigate') return caches.match(OFFLINE_URL);
+        if (event.request.mode === 'navigate') return cache.match(OFFLINE_URL);
         return Response.error();
       }),
   );

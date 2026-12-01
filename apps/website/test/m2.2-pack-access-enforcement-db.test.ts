@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { PostgresLearnerStateRepository } from '../../api/src/learner-state/postgres-learner-state.repository';
 import { guardForcedTeardown } from './support/forced-teardown-guard';
 import {
   canLearnerAccessContentId,
   canLearnerAccessPack,
   isLearnerUserId,
+  packAccessSql,
   readAccessiblePackIds,
 } from '../lib/pack-access';
 import { readLearnerPacks, readStoreCatalogue } from '../lib/store-catalogue';
@@ -302,9 +304,11 @@ suite('M2.2 canonical pack access enforcement (real Postgres)', () => {
       expect(ids).not.toContain(packs.paidUnlisted);
     });
 
-    it('derives `owned` from content access, never from listing state', async () => {
+    it('reports lasting rights separately from actual access, never from listing state', async () => {
       const forBob = await readStoreCatalogue(pool, bob);
       const forAlice = await readStoreCatalogue(pool, alice);
+      expect(forBob.every((p) => p.hasAccess === p.owned)).toBe(true);
+      expect(forAlice.every((p) => p.hasAccess === p.owned)).toBe(true);
       expect(forBob.map((p) => [p.id, p.owned])).toEqual([
         [packs.freeStart, true],
         [packs.paidListed, false],
@@ -324,6 +328,7 @@ suite('M2.2 canonical pack access enforcement (real Postgres)', () => {
           'coverObjectKey',
           'displayOrder',
           'featured',
+          'hasAccess',
           'id',
           'isFree',
           'listedAt',
@@ -359,6 +364,89 @@ suite('M2.2 canonical pack access enforcement (real Postgres)', () => {
       const unlisted = mine.find((p) => p.id === packs.paidUnlisted);
       expect(unlisted?.acquisition).toBe('purchased');
       expect(unlisted?.acquiredAt).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('persisted session inputs recheck canonical access', () => {
+    it('filters schedules on every read without deleting or rewriting any progress', async () => {
+      const repository = new PostgresLearnerStateRepository(pool, packAccessSql);
+      await pool.query(
+        'INSERT INTO card_schedules (user_id, card_id) SELECT $1, unnest($2::uuid[])',
+        [bob, [cardUuid(1), cardUuid(2), cardUuid(3), cardUuid(4)]],
+      );
+      try {
+        const snapshot = await pool.query(
+          'SELECT * FROM card_schedules WHERE user_id = $1 ORDER BY card_id',
+          [bob],
+        );
+        expect((await repository.findSchedules(bob)).map((row) => row.cardId)).toEqual([
+          cardUuid(1),
+        ]);
+        await pool.query(
+          "INSERT INTO user_packs (user_id, pack_id, acquisition_type) VALUES ($1,$2,'purchased')",
+          [bob, packs.paidListed],
+        );
+        expect((await repository.findSchedules(bob)).map((row) => row.cardId)).toEqual([
+          cardUuid(1),
+          cardUuid(2),
+        ]);
+        await pool.query('DELETE FROM user_packs WHERE user_id = $1 AND pack_id = $2', [
+          bob,
+          packs.paidListed,
+        ]);
+        expect((await repository.findSchedules(bob)).map((row) => row.cardId)).toEqual([
+          cardUuid(1),
+        ]);
+        expect(
+          (
+            await pool.query('SELECT * FROM card_schedules WHERE user_id = $1 ORDER BY card_id', [
+              bob,
+            ])
+          ).rows,
+        ).toEqual(snapshot.rows);
+      } finally {
+        await pool.query('DELETE FROM card_schedules WHERE user_id = $1', [bob]);
+        await pool.query('DELETE FROM user_packs WHERE user_id = $1 AND pack_id = $2', [
+          bob,
+          packs.paidListed,
+        ]);
+      }
+    });
+
+    it('filters frozen plan IDs without changing the saved plan or making inaccessible schedules', async () => {
+      const repository = new PostgresLearnerStateRepository(pool, packAccessSql);
+      const ids = [cardUuid(1), cardUuid(2), cardUuid(3), cardUuid(4)];
+      const day = '2026-12-01';
+      await repository.freezeAllowance(bob, day, 'UTC', ids);
+      try {
+        expect(
+          (await repository.findNewCardsByIds(bob, ids)).map((row) => row.cardId).sort(),
+        ).toEqual([cardUuid(1)]);
+        await pool.query(
+          "INSERT INTO user_packs (user_id, pack_id, acquisition_type) VALUES ($1,$2,'purchased')",
+          [bob, packs.paidListed],
+        );
+        expect(
+          (await repository.findNewCardsByIds(bob, ids)).map((row) => row.cardId).sort(),
+        ).toEqual([cardUuid(1), cardUuid(2)]);
+        expect(await repository.readAllowance(bob, day)).toEqual(ids);
+        expect(
+          (
+            await pool.query('SELECT count(*)::int AS n FROM card_schedules WHERE user_id = $1', [
+              bob,
+            ])
+          ).rows[0].n,
+        ).toBe(0);
+      } finally {
+        await pool.query('DELETE FROM learner_daily_plans WHERE user_id = $1 AND local_day = $2', [
+          bob,
+          day,
+        ]);
+        await pool.query('DELETE FROM user_packs WHERE user_id = $1 AND pack_id = $2', [
+          bob,
+          packs.paidListed,
+        ]);
+      }
     });
   });
 

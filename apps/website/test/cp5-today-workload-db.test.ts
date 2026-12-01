@@ -331,6 +331,47 @@ suite('CP5-A — canonical Today workload on real Postgres', () => {
     }
   });
 
+  it('Today due count rechecks pack access while retaining every schedule', async () => {
+    const user = await newLearner();
+    const paidCard = randomUUID();
+    await pool.query(
+      `INSERT INTO packs (id, display_name, target_item_count, status, is_free, price_tomans)
+       VALUES ('cp5-access-paid', 'Access test', 1, 'published', false, 1000)`,
+    );
+    await pool.query('INSERT INTO cards (id, lemma, content_id) VALUES ($1,$2,$2)', [
+      paidCard,
+      `access-${paidCard}`,
+    ]);
+    await pool.query(
+      `INSERT INTO card_versions (card_id, version, status, content_json, source_provider)
+       VALUES ($1,1,'published','{}','editorial')`,
+      [paidCard],
+    );
+    await pool.query("INSERT INTO pack_cards (pack_id, card_id) VALUES ('cp5-access-paid',$1)", [
+      paidCard,
+    ]);
+    await dueCards(user, 0, 1, new Date());
+    await pool.query('INSERT INTO card_schedules (user_id, card_id) VALUES ($1,$2)', [
+      user,
+      paidCard,
+    ]);
+    const snapshot = await pool.query(
+      'SELECT * FROM card_schedules WHERE user_id = $1 ORDER BY card_id',
+      [user],
+    );
+    expect((await call<Record<string, number>>(todayRoute, user)).dueCount).toBe(1);
+    await pool.query(
+      `INSERT INTO user_packs (user_id, pack_id, acquisition_type)
+       VALUES ($1,'cp5-access-paid','purchased')`,
+      [user],
+    );
+    expect((await call<Record<string, number>>(todayRoute, user)).dueCount).toBe(2);
+    expect(
+      (await pool.query('SELECT * FROM card_schedules WHERE user_id = $1 ORDER BY card_id', [user]))
+        .rows,
+    ).toEqual(snapshot.rows);
+  });
+
   it('flag ON without the session-plan flag: still the canonical plan length, never due + catalogue', async () => {
     stateRouteEnv();
     vi.stubEnv('LEARNBOX_TODAY_WORKLOAD', 'true');

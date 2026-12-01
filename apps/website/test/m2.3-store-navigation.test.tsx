@@ -103,6 +103,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('temporary access is not permanent ownership', () => {
+  it('labels subscription access while retaining the permanent purchase action', async () => {
+    stubStore({
+      catalogue: [{ ...PAID_PACK, hasAccess: true, owned: false }],
+      owned: [{ ...PAID_PACK, accessVia: 'subscription', acquisition: null, acquiredAt: null }],
+    });
+    await act(async () => root.render(createElement(StoreScreen, { onNavigate: () => {} })));
+    await flush();
+    const card = container.querySelector('.store-pack-card');
+    expect(card?.textContent).toContain('دسترسی با اشتراک');
+    expect(card?.textContent).not.toContain('دریافت‌شده');
+    expect(card?.querySelector('button')?.textContent).toContain('خرید دائمی بسته');
+    expect(card?.querySelector('button')?.disabled).toBe(false);
+    expect(container.querySelector('.store-owned-item')?.textContent).toContain('با اشتراک');
+  });
+});
+
 describe('M2.3 Store reachability from the bottom navigation', () => {
   it('renders «فروشگاه» as a button in the learner bottom nav', async () => {
     await act(async () => {
