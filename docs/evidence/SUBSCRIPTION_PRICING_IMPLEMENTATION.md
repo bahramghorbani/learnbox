@@ -51,6 +51,17 @@ Date: 2026-12-01. Unmerged pricing slice, not a release or activation report.
   (`proc_c7cddbe7404c`). This changes scheduling only, not assertions or timeouts. The preceding
   parallel run passed all 188 API tests but failed its 60-second teardown hook; retain that failure
   as failed evidence, not a successful run.
+- PR #608's first CI run (`46630173746`, head `cbcf7183a48aa7e39dc3ec09cdf0b78384c8b58a`)
+  failed `quality`: the new restricted-role fixture created cluster-global roles with the default
+  NOLOGIN attribute, breaking later real-credential grant-matrix connections (SQLSTATE 28000).
+  Its reused local cluster had hidden this defect. The fixture now creates absent roles with the
+  canonical LOGIN/non-superuser/non-creator attributes, asserts those attributes and never alters
+  existing credentials. No production role/migration/security guard was changed. On fresh local
+  PostgreSQL, pricing first (8/8) then the credential grant matrix (17/17, including real pg_dump)
+  both passed. The first attempted fresh-container run failed before PostgreSQL was ready; the
+  successful runs followed an explicit `pg_isready` check. The full root `pnpm check`, migration
+  validation and diff check then passed against that fresh cluster on the corrected fixture.
+  Required exact-head CI must still verify this test-only correction.
 - Staged gitleaks scan passed with redacted logging. Exact-head CI and production image/release
   proofs remain pending.
 
@@ -72,7 +83,7 @@ end-to-end PostgreSQL or Production proof.
 
 ## Still pending
 
-PR, required exact-head CI and merge.
+PR #608 is open; successful required exact-head CI and merge remain pending.
 Then the approved access/expiry/order, checkout/banner/monitoring and native lifecycle slices.
 Live migration, external catalogs, paid transactions, store submission and Production activation
 remain separate owner gates. No approved price has been entered in the live Admin yet.

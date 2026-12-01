@@ -196,10 +196,26 @@ suite('subscription pricing — actual migrated PostgreSQL', () => {
   });
 
   it('revokes PUBLIC/learner execution and preserves admin-only writes plus backup reads', async () => {
+    // Roles are cluster-wide, even when this test's database is disposable. Match the
+    // canonical role cutover's LOGIN capability so later credential-based suites can connect.
+    // Never ALTER an existing role or change another suite's password/privileges here.
     for (const role of ['learnbox_app', 'learnbox_admin', 'learnbox_migrator']) {
       await pool.query(
-        `DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='${role}') THEN CREATE ROLE ${role}; END IF; END $$`,
+        `DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='${role}') THEN CREATE ROLE ${role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION; END IF; END $$`,
       );
+      const attributes = await pool.query(
+        'SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication FROM pg_roles WHERE rolname = $1',
+        [role],
+      );
+      expect(attributes.rows).toEqual([
+        {
+          rolcanlogin: true,
+          rolsuper: false,
+          rolcreatedb: false,
+          rolcreaterole: false,
+          rolreplication: false,
+        },
+      ]);
     }
     await pool.query(readFileSync(join(directory, '0072_subscription_prices.sql'), 'utf8'));
     const signature = 'admin_set_subscription_price(integer,integer,integer,uuid,uuid,text)';
