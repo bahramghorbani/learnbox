@@ -62,6 +62,19 @@ Date: 2026-12-01. Unmerged pricing slice, not a release or activation report.
   successful runs followed an explicit `pg_isready` check. The full root `pnpm check`, migration
   validation and diff check then passed against that fresh cluster on the corrected fixture.
   Required exact-head CI must still verify this test-only correction.
+- PR #608's second CI run (`46634629294`, head `458c109a843f2e2b8e7cb9ed1926cc336fa3716b`)
+  passed root check, security validation, build and migration validation, then failed the required
+  production audit on new critical advisory `GHSA-ghv9-86vm-4v8m` (Windows command injection
+  in cross-spawn). Verified advisory via GitHub API and registry metadata; regenerated only the
+  compatible transitive cross-spawn lock entry `7.0.6` → `7.1.2` (five replacement lines after
+  formatting), without adding overrides or changing direct packages. Frozen install and the
+  unchanged `pnpm audit --prod --audit-level=high` now pass. Three preexisting moderate Next.js
+  advisories remain (`GHSA-7qx7-33qx-rqx2`, `GHSA-f3mh-rxg3-f5g2`, `GHSA-pc58-hwjq-p385`);
+  this scoped patch does not remediate them or assert Windows runtime acceptance. A separate
+  framework patch/release remains required; no audit suppression or threshold change was added.
+  After the lock update, semantic comparison proved all other lockfile data unchanged; installed
+  spawn preserved literal arguments. Full root check, workspace build, migration validator,
+  production audit and diff check passed again on the corrected dependency graph.
 - Staged gitleaks scan passed with redacted logging. Exact-head CI and production image/release
   proofs remain pending.
 
