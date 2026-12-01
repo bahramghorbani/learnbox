@@ -4,6 +4,19 @@
 
 ## Active work
 
+**All-pack subscriptions — owner-authorized implementation, 2026-12-01; unmerged.** Branch
+`feature/all-pack-subscriptions` starts from `cb7a6ae1579ff2903f7a92f8e2995bc5e2235824`.
+The canonical [approved plan](docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md) records exact
+180/365-day durations and initial prices 550,000/995,000 tomans, entered through Admin rather
+than seeded by a migration. First delivery boundary is append-only pricing, PostgreSQL
+CAS/idempotency/audit, protected GET/POST and a mounted RTL pricing/history panel. Admin candidate
+version is 1.8.0 (new separately gated capability); it is not a published release.
+`LEARNBOX_SUBSCRIPTION_ADMIN_ENABLED` defaults false; the public UI flag only compiles the panel.
+Full local check/build and independent review passed for the pricing slice; required exact-head CI remains pending. These are not deployment/activation evidence.
+Checkout/access/expiry, the learner Store banner, subscriber monitoring and Bazaar/Sibapp lifecycle
+are subsequent approved repository work, not implemented by this pricing slice. No live migration,
+external SKU, paid test, store submission, deploy or activation is authorized here.
+
 **Admin phone sign-in visibility fix — IN REVIEW.** Production still has the OTP server route and
 SMS configuration enabled, but the running Admin artifact was built without
 `NEXT_PUBLIC_LEARNBOX_ADMIN_OTP_UI_ENABLED=true`, so its sign-in page exposes only Passkey. The fix

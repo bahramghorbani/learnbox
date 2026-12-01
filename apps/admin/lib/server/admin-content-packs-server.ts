@@ -63,6 +63,8 @@ import { getSharedAdminDatabasePool } from './admin-database-pool';
 import { PostgresOwnerAuthStore } from './postgres-owner-auth-store';
 import { PostgresContentPacksStore } from './postgres-content-packs-store';
 import { PostgresContentPacksWriteStore } from './postgres-content-packs-write-store';
+import { PostgresSubscriptionPricesStore } from './postgres-subscription-prices-store';
+import { createSubscriptionPricesRoutes } from './admin-subscription-prices-routes';
 import { PostgresPackPriceStore } from './postgres-pack-price-store';
 import { createPackPriceRoute } from './admin-pack-price-routes';
 import { PostgresContentLifecycleStore } from './postgres-content-lifecycle-store';
@@ -271,6 +273,15 @@ export function createAdminContentPacksServer(dependencies: {
     // status. They ride the Store gate because a shop without a way to see its payments is not
     // operable, and they add no write path — the merchant credential is server-provisioned and
     // this store never reads it.
+    const subscriptionPrices = createSubscriptionPricesRoutes({
+      enabled:
+        storeConfig.enabled &&
+        dependencies.environment.LEARNBOX_SUBSCRIPTION_ADMIN_ENABLED === 'true',
+      config: storeConfig,
+      sessionStore,
+      store: new PostgresSubscriptionPricesStore(pool),
+      now: dependencies.now,
+    });
     const paymentsShared = {
       enabled: storeConfig.enabled,
       config: storeConfig,
@@ -349,6 +360,7 @@ export function createAdminContentPacksServer(dependencies: {
       transactionTimeline: createAdminTransactionTimelineRoute(paymentsShared),
       transactionCustomer: createAdminTransactionCustomerRoute(paymentsShared),
       transactionRecheck: createAdminRecheckRoute(paymentsShared),
+      subscriptionPrices,
       paymentConfiguration: createAdminPaymentConfigRoute(paymentsShared),
       salesReport: createAdminSalesReportRoute(paymentsShared),
     };

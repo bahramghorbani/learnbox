@@ -7,6 +7,15 @@ explicit owner decision taken later; sequencing is by readiness, not by date.
 
 **Scope decision:** the owner chose a Web/PWA-first official release. Native Android and every payment path move to v1.1. This supersedes the broader forecast in PR #276.
 
+## Current authorized extension — all-pack subscriptions (2026-12-01)
+
+Owner-approved repository implementation: [plan](docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md).
+Sequence: (1) immutable Admin pricing; (2) temporary access/order fulfillment with expiry and
+backward-compatibility regressions; (3) web checkout, top-of-Store banner and Admin subscriber
+monitoring; (4) Bazaar/Sibapp lifecycle/native compatibility; (5) isolated release evidence followed
+by separately authorized live migration, external catalogs, store submission and activation.
+The historical v1.0 baseline below is retained; this extension does not alter shipped pack rights.
+
 ## 1. Public v1.0 finish line
 
 Public v1.0 is complete only when one immutable Web/PWA release candidate proves all of these:

@@ -1,0 +1,274 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+
+import styles from './SubscriptionPricingPanel.module.css';
+
+import { normalizeIntegerInput } from '../../lib/digits';
+import type { SubscriptionPrice } from '../../lib/server/postgres-subscription-prices-store';
+import { faNum } from './fa-digits';
+import {
+  createIdempotencyKey,
+  fetchWithStepUp,
+  readCsrfToken,
+  stepUpRefusal,
+} from './step-up-reauth';
+
+function PriceEditor({
+  durationDays,
+  current,
+  onSaved,
+}: {
+  durationDays: 180 | 365;
+  current?: SubscriptionPrice;
+  onSaved(): Promise<void>;
+}) {
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const pending = useRef<{ body: string; key: string } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const wasConfirming = useRef(false);
+  useEffect(() => {
+    if (wasConfirming.current && !confirming) heading.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
+  const digits = normalizeIntegerInput(amount);
+  const valid =
+    /^\d{1,9}$/.test(digits) &&
+    Number(digits) > 0 &&
+    Number(digits) <= 100_000_000 &&
+    reason.trim().length >= 3 &&
+    reason.trim().length <= 300;
+
+  async function save() {
+    if (!valid || saving) return;
+    const csrf = readCsrfToken();
+    if (!csrf) {
+      setMessage('نشان امنیتی در دسترس نیست؛ صفحه را تازه کنید.');
+      return;
+    }
+    const body = JSON.stringify({
+      durationDays,
+      priceTomans: Number(digits),
+      expectedRevision: current?.revision ?? 0,
+      reason: reason.trim(),
+    });
+    // Preserve this key after an uncertain network result; never create a second price version.
+    if (pending.current?.body !== body) pending.current = { body, key: createIdempotencyKey() };
+    setSaving(true);
+    setMessage('');
+    try {
+      const { response, stepUp } = await fetchWithStepUp('/api/store/subscription-prices', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'content-type': 'application/json',
+          'x-learnbox-csrf-token': csrf,
+          'idempotency-key': pending.current.key,
+        },
+        body,
+      });
+      if (!response.ok) {
+        setMessage(
+          stepUpRefusal(stepUp, response.status) ??
+            (response.status === 409
+              ? 'قیمت یا درخواست تغییر کرده است؛ قیمت‌ها را تازه کنید و دوباره بررسی کنید.'
+              : response.status === 401
+                ? 'نشست شما معتبر نیست؛ دوباره وارد شوید.'
+                : response.status === 404
+                  ? 'دسترسی ثبت قیمت فعال نیست.'
+                  : 'ثبت قیمت انجام نشد؛ داده‌های فرم محفوظ هستند.'),
+        );
+        return;
+      }
+      pending.current = null;
+      setConfirming(false);
+      setAmount('');
+      setReason('');
+      setMessage('نسخهٔ قیمت ثبت شد؛ فروش اشتراک هنوز فعال نیست.');
+      await onSaved();
+    } catch {
+      setMessage('ارتباط قطع شد؛ برای بررسی یا تکرار همین درخواست تلاش کنید.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      className={styles.editor}
+      aria-label={`قیمت اشتراک ${durationDays} روزه`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid) setConfirming(true);
+      }}
+    >
+      <h3 ref={heading} tabIndex={-1}>
+        اشتراک {faNum(durationDays)} روزه
+      </h3>
+      <p>
+        قیمت جاری:{' '}
+        {current
+          ? `${faNum(current.priceTomans)} تومان — نسخهٔ ${faNum(current.revision)}`
+          : 'هنوز ثبت نشده'}
+      </p>
+      <label htmlFor={`subscription-price-${durationDays}`}>قیمت جدید به تومان</label>
+      <input
+        id={`subscription-price-${durationDays}`}
+        inputMode="numeric"
+        dir="ltr"
+        value={amount}
+        maxLength={24}
+        disabled={saving || confirming}
+        onChange={(event) => {
+          setAmount(event.target.value);
+          setMessage('');
+        }}
+      />
+      <label htmlFor={`subscription-reason-${durationDays}`}>دلیل ثبت یا تغییر قیمت</label>
+      <input
+        id={`subscription-reason-${durationDays}`}
+        value={reason}
+        maxLength={300}
+        disabled={saving || confirming}
+        onChange={(event) => {
+          setReason(event.target.value);
+          setMessage('');
+        }}
+      />
+      <p>
+        عدد صحیح مثبت، حداکثر {faNum(100_000_000)} تومان. ثبت قیمت، فروش یا همگام‌سازی فروشگاهی را
+        فعال نمی‌کند.
+      </p>
+      {!confirming ? (
+        <button className="btn primary" type="submit" disabled={!valid || saving}>
+          بررسی قیمت جدید
+        </button>
+      ) : (
+        <div role="group" aria-label="تأیید تغییر قیمت">
+          <p>
+            از {current ? `${faNum(current.priceTomans)} تومان` : 'بدون قیمت'} به{' '}
+            {faNum(Number(digits))} تومان برای {faNum(durationDays)} روز. خریدها و قراردادهای قبلی
+            تغییر نمی‌کنند.
+          </p>
+          <button
+            type="button"
+            className="btn primary"
+            aria-disabled={saving}
+            onClick={() => void save()}
+          >
+            {saving ? 'در حال ثبت…' : 'تأیید ثبت قیمت'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={saving}
+            onClick={() => setConfirming(false)}
+          >
+            بازگشت به ویرایش
+          </button>
+        </div>
+      )}
+      {message ? (
+        <p role="status" aria-live="polite">
+          {message}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+/** Mounted in the real Store workspace; a 404 (flag off/non-owner) leaves existing UI unchanged. */
+export function SubscriptionPricingPanel() {
+  const [prices, setPrices] = useState<SubscriptionPrice[]>([]);
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'hidden' | 'error' | 'unauthorized'>(
+    'loading',
+  );
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState(false);
+  const load = useCallback(async () => {
+    setReloading(true);
+    setReloadError(false);
+    try {
+      const response = await fetch('/api/store/subscription-prices', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (response.status === 404) {
+        setPhase('hidden');
+        return;
+      }
+      if (response.status === 401) {
+        setPhase('unauthorized');
+        return;
+      }
+      if (!response.ok) throw new Error('unavailable');
+      const payload = (await response.json()) as { prices: SubscriptionPrice[] };
+      if (!Array.isArray(payload.prices)) throw new Error('invalid');
+      setPrices(payload.prices);
+      setPhase('ready');
+    } catch {
+      setPhase((previous) => (previous === 'ready' ? 'ready' : 'error'));
+      setReloadError(true);
+    } finally {
+      setReloading(false);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  if (phase === 'hidden') return null;
+  const current = (days: number) =>
+    prices
+      .filter((price) => price.durationDays === days)
+      .sort((a, b) => b.revision - a.revision)[0];
+  return (
+    <section className={styles.panel} dir="rtl" aria-labelledby="subscription-pricing-title">
+      <h2 id="subscription-pricing-title">قیمت‌گذاری اشتراک</h2>
+      <p>
+        قیمت‌های نسخه‌دار برای خرید جدید؛ بدون تغییر خریدهای قبلی. فروش وب، بازار و سیب‌اپ هنوز فعال
+        نشده است.
+      </p>
+      {phase === 'loading' ? <p role="status">در حال دریافت قیمت‌ها…</p> : null}
+      {phase === 'unauthorized' ? <p role="alert">نشست معتبر نیست؛ دوباره وارد شوید.</p> : null}
+      {phase === 'error' || reloadError ? (
+        <p role="alert">دریافت قیمت‌ها ناموفق بود؛ اطلاعات قبلی ممکن است تازه نباشد.</p>
+      ) : null}
+      {phase === 'ready' || phase === 'error' ? (
+        <button className="btn" type="button" disabled={reloading} onClick={() => void load()}>
+          تازه‌سازی قیمت‌ها
+        </button>
+      ) : null}
+      {phase === 'ready' ? (
+        <>
+          <PriceEditor durationDays={180} current={current(180)} onSaved={load} />
+          <PriceEditor durationDays={365} current={current(365)} onSaved={load} />
+          <details>
+            <summary>تاریخچهٔ قیمت‌ها — تا ۱۰۰ تغییر اخیر به‌همراه قیمت جاری هر دوره</summary>
+            {prices.length === 0 ? (
+              <p>هیچ قیمتی ثبت نشده است.</p>
+            ) : (
+              <ul>
+                {[...prices]
+                  .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                  .map((price) => (
+                    <li key={price.id}>
+                      {faNum(price.durationDays)} روز — نسخهٔ {faNum(price.revision)} —{' '}
+                      {faNum(price.priceTomans)} تومان —{' '}
+                      <time dateTime={price.createdAt}>
+                        {new Date(price.createdAt).toLocaleString('fa-IR')}
+                      </time>{' '}
+                      — {price.reason}
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </details>
+        </>
+      ) : null}
+    </section>
+  );
+}
