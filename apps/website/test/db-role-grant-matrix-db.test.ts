@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PostgresContentLifecycleStore } from '../../admin/lib/server/postgres-content-lifecycle-store';
 import { deleteAccount } from '../lib/account-deletion-store';
+import { reconcileDeletedPurchaseClaims } from '../lib/store-purchase';
 import { guardForcedTeardown } from './support/forced-teardown-guard';
 
 /**
@@ -156,6 +157,62 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
       await root?.query(`DROP ROLE IF EXISTS ${role}`).catch(() => undefined);
     }
     await root?.end();
+  });
+
+  it('runtime reconciles retained evidence but cannot rewrite its money, identity, rights or retention; Admin cannot read it', async () => {
+    const authority = `A${randomUUID().replaceAll('-', '').padEnd(35, '0')}`;
+    const inserted = await admin.query(
+      `INSERT INTO purchase_ownership_claims
+      (provider,provider_purchase_id,pack_id,subject_hash,entitlement_keys,status,
+       amount_tomans,provider_amount,provider_currency,environment,retain_until)
+      VALUES('zarinpal',$1,$2,$3,ARRAY[]::text[],'pending',15000,150000,'IRR','sandbox',now()+interval '5 years') RETURNING id`,
+      [authority, PACK, 'd'.repeat(64)],
+    );
+    const id = inserted.rows[0].id;
+    let checked = 0;
+    expect(
+      await reconcileDeletedPurchaseClaims(
+        {
+          pool: app,
+          provider: {
+            requestPayment: async () => {
+              throw new Error('must never create a charge');
+            },
+            paymentUrl: () => {
+              throw new Error('must never open checkout');
+            },
+            verifyPayment: async (input) => {
+              expect(input).toEqual({ authority, amountRials: 150000 });
+              checked += 1;
+              return {
+                status: 'verified',
+                referenceId: 'synthetic-role-claim-reference',
+                alreadyVerified: true,
+                code: 101,
+              };
+            },
+          },
+        },
+        { environment: 'sandbox' },
+      ),
+    ).toEqual({ checked: 1, verified: 1 });
+    expect(checked).toBe(1);
+    for (const statement of [
+      "UPDATE purchase_ownership_claims SET entitlement_keys=ARRAY['pack:foreign'] WHERE id=$1",
+      "UPDATE purchase_ownership_claims SET subject_hash='foreign' WHERE id=$1",
+      'UPDATE purchase_ownership_claims SET provider_amount=1 WHERE id=$1',
+      'UPDATE purchase_ownership_claims SET retain_until=now() WHERE id=$1',
+      'UPDATE purchase_ownership_claims SET recheck_requested_at=now() WHERE id=$1',
+      'DELETE FROM purchase_ownership_claims WHERE id=$1',
+    ])
+      await expectDenied(app, statement, [id]);
+    await expectDenied(adminRole, 'SELECT id FROM purchase_ownership_claims WHERE id=$1', [id]);
+    await expectDenied(
+      adminRole,
+      "UPDATE purchase_ownership_claims SET status='failed' WHERE id=$1",
+      [id],
+    );
+    await admin.query('DELETE FROM purchase_ownership_claims WHERE id=$1', [id]);
   });
 
   it('applies every migration and the role cutover without the owner privileges leaking', async () => {

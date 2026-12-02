@@ -44,6 +44,10 @@ services:
       # Temporary account rights require migrations 0073/0074 and separate activation approval.
       LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED: ${LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED:-false}
       LEARNBOX_SUBSCRIPTION_SALES_ENABLED: ${LEARNBOX_SUBSCRIPTION_SALES_ENABLED:-false}
+      # Machine reconciliation is separately activated; retained-claim checks also require 0076.
+      LEARNBOX_COMMERCE_RECONCILE_ENABLED: ${LEARNBOX_COMMERCE_RECONCILE_ENABLED:-false}
+      LEARNBOX_COMMERCE_RECONCILE_TOKEN: ${LEARNBOX_COMMERCE_RECONCILE_TOKEN:-}
+      LEARNBOX_DELETED_CLAIM_RECONCILE_ENABLED: ${LEARNBOX_DELETED_CLAIM_RECONCILE_ENABLED:-false}
       # LB-B35 CP4 server flags. All default off; each is activated separately and only after review.
       LEARNBOX_TZ_PERSIST: ${LEARNBOX_TZ_PERSIST:-false}
       LEARNBOX_QUEUE_QUARANTINE: ${LEARNBOX_QUEUE_QUARANTINE:-false}

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createSubscriptionPurchase, readSubscriptionStore } from '../lib/store-subscription';
 import {
   verifyPurchase,
+  reconcileDeletedPurchaseClaims,
   readLearnerPurchases,
   readPurchaseForLearner,
 } from '../lib/store-purchase';
@@ -254,6 +255,18 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
         [authority],
       ),
     ).rejects.toMatchObject({ code: '23514' });
+    expect(await reconcileDeletedPurchaseClaims(deps, { environment: 'sandbox' })).toEqual({
+      checked: 1,
+      verified: 1,
+    });
+    expect(
+      (
+        await pool.query(
+          'SELECT status,entitlement_keys,purchased_at FROM purchase_ownership_claims WHERE provider_purchase_id=$1',
+          [authority],
+        )
+      ).rows[0],
+    ).toEqual({ status: 'verified', entitlement_keys: [], purchased_at: null });
     expect(
       (await pool.query('SELECT count(*)::int AS n FROM users WHERE id=$1', [racingUser])).rows[0]
         .n,

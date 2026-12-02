@@ -10,6 +10,7 @@ import {
   createPurchase,
   readLearnerPurchases,
   reconcilePurchases,
+  reconcileDeletedPurchaseClaims,
   refreshPurchaseForLearner,
   maxAutomaticChecks,
   verifyPurchase,
@@ -616,6 +617,18 @@ suite('commerce core v1 (real Postgres, fixture gateway)', () => {
         release();
         await verifying;
       }
+      expect(
+        await reconcileDeletedPurchaseClaims(
+          { pool, provider: g.provider },
+          { environment: 'sandbox' },
+        ),
+      ).toEqual({ checked: 1, verified: 1 });
+      expect(
+        await one(
+          'SELECT status,entitlement_keys,purchased_at FROM purchase_ownership_claims WHERE provider_purchase_id=$1',
+          [authority],
+        ),
+      ).toEqual({ status: 'verified', entitlement_keys: [], purchased_at: null });
       expect(await one('SELECT count(*)::int AS n FROM users WHERE id=$1', [bob])).toEqual({
         n: 0,
       });

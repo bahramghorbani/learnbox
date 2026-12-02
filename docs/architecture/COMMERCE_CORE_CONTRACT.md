@@ -19,6 +19,41 @@ This first slice supplies immutable Admin price versions only, not subscription 
 activation. Historical v1 scope exclusions below remain the record of that contract, not a veto
 on the separately approved extension. Production and external-provider gates remain closed.
 
+## Retained-evidence reconciliation extension — repository candidate
+
+Migration 0076 and `reconcileDeletedPurchaseClaims` extend machine reconciliation to retained
+unresolved Zarinpal evidence only. Both the existing worker gate/token and the separate exact-true
+`LEARNBOX_DELETED_CLAIM_RECONCILE_ENABLED` gate are required. The latter defaults off, so an
+existing live-only worker does not query new columns on an old schema. No timer, credential,
+provider activation or live migration is performed by this implementation.
+
+- Verify only persisted Authority, positive safe IRR amount, matching toman conversion/currency and
+  the active provider environment. Skip expired evidence and rows from other/unknown environments;
+  mark missing or invalid commercial facts for review without contacting the provider.
+- Lock each eligible claim with `FOR UPDATE SKIP LOCKED` during its bounded provider call; a second
+  worker skips it. Check at most 25 claims by default (hard limit 100), with a 10-minute throttle
+  and 20 automatic checks. Unknown transport outcomes and -51 remain unresolved: the original
+  attempt time was not retained, so deletion age cannot prove an unpaid transaction.
+- 100/101 may update evidence status/reference and check metadata only. An echoed order code
+  cannot be matched after deletion, so such proof stays unresolved with `provider_mismatch`.
+  Never invoke live
+  settlement, recreate a learner/order/attempt or grant permanent/subscription access. Keep empty
+  entitlement keys and a null purchase time. Definitive rejection or invalid commercial facts
+  stops automatic retry for review; do not turn it into a refund or inferred payment failure.
+- Keep existing privacy policy: **Admin and learner surfaces show no retained claims**. Return only
+  additive `claimsChecked`/`claimsVerified` machine counts; no Authority, RefID, claim/deletion/user
+  ID, subject hash or provider body. Runtime has column UPDATE only for reconciliation results,
+  not money, identity, rights, retention or manual-request fields.
+- If support has independently established a reason to retry a claim, an authorized database
+  operator may queue it in an approved operation: in a transaction, lock the exact retained claim
+  matching the known provider/Authority, confirm it is unexpired and unresolved without copying
+  its contents into logs, then set only `recheck_requested_at=clock_timestamp()` and record a
+  count-only operational audit. The worker consumes that request once, even at the automatic cap
+  or after review. Do not edit status/reference, invent rights, or run this against Production
+  without its separate approval. This is not a new Admin claim-inspection entitlement.
+- Rollback: turn the retained-claim flag off; retain additive schema, paid rights and evidence.
+  No purge or application-data rollback is needed.
+
 ## 1. What exists today (evidence: repository at `50aed560`)
 
 | Concern                        | Current home                            | Notes                                                                                                                                                                                        |

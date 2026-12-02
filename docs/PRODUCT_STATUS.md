@@ -22,7 +22,11 @@
   remain separate checkpoint requirements. These are repository test results, not provider/deployed E2E approval.
 - Scheduled Admin renewal is labelled not yet started, not zero remaining credit. Invalid calendar
   dates and non-exact monitor flags are covered. Deletion retains unresolved pack/subscription
-  evidence without access rights; operational retained-claim recovery remains incomplete.
+  evidence without access rights. The current candidate adds migration 0076 and separately
+  default-off, evidence-only retained-claim reconciliation through the existing machine worker;
+  Admin/learners still cannot inspect claims and no account/access/refund is reconstructed.
+  Restricted-role, deterministic deletion-race, worker-auth and final full-head validation must
+  accompany this extension before it is treated as verified; nothing is activated by these notes.
 - **No HTTP subscription sales are available**, even if flags are true. The hard server release
   interlock and offer suppression contain unsupported native direct checkout; client bridge/UA
   detection is not trusted authorization. [ADR 0019](architecture/ADR/0019-subscription-checkout-release-interlock.md)

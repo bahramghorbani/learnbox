@@ -705,6 +705,108 @@ export async function reconcilePurchases(
   return { checked: rows.length, verified };
 }
 
+/** Rechecks retained deletion evidence, never live settlement or account/access restoration. */
+export async function reconcileDeletedPurchaseClaims(
+  dependencies: Pick<PurchaseDependencies, 'pool' | 'provider'>,
+  options: { environment: 'sandbox' | 'production'; limit?: number },
+): Promise<{ checked: number; verified: number }> {
+  const counts = { checked: 0, verified: 0 };
+  if (!['sandbox', 'production'].includes(options.environment)) return counts;
+  const limit = Number.isSafeInteger(options.limit ?? 25)
+    ? Math.min(Math.max(options.limit ?? 25, 1), 100)
+    : 25;
+  for (let i = 0; i < limit; i += 1) {
+    const client = await dependencies.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const found = await client.query<{
+        id: string;
+        provider_purchase_id: string;
+        provider_amount: string | null;
+        provider_currency: string | null;
+        amount_tomans: number;
+        review_reason: string | null;
+      }>(
+        `SELECT id,provider_purchase_id,provider_amount::text,provider_currency,amount_tomans,review_reason
+           FROM purchase_ownership_claims
+          WHERE provider='zarinpal' AND environment=$1 AND product_id IS NULL
+            AND retain_until > clock_timestamp() AND status IN ('pending','cancelled','failed')
+            AND cardinality(entitlement_keys)=0 AND purchased_at IS NULL
+            AND ((recheck_requested_at > COALESCE(last_checked_at,'-infinity'))
+              OR (status IN ('pending','cancelled') AND review_reason IS NULL AND check_count<$2
+                AND COALESCE(last_checked_at,'-infinity') < now()-interval '10 minutes'))
+          ORDER BY recorded_at,id LIMIT 1 FOR UPDATE SKIP LOCKED`,
+        [options.environment, maxAutomaticChecks],
+      );
+      const row = found.rows[0];
+      if (!row) {
+        await client.query('COMMIT');
+        break;
+      }
+      const amountRials = Number(row.provider_amount);
+      let verified = false;
+      let reference: string | null = null;
+      let code: number | null = null;
+      let reason = row.review_reason;
+      if (
+        !isZarinpalAuthority(row.provider_purchase_id) ||
+        row.provider_currency !== 'IRR' ||
+        !Number.isSafeInteger(amountRials) ||
+        amountRials <= 0 ||
+        !Number.isSafeInteger(row.amount_tomans) ||
+        amountRials !== row.amount_tomans * 10
+      ) {
+        reason = 'provider_mismatch';
+      } else {
+        // A transport exception is unknown, not an unpaid purchase or a reason to grant access.
+        const result = await dependencies.provider
+          .verifyPayment({
+            authority: row.provider_purchase_id,
+            amountRials,
+          })
+          .catch(() => ({ status: 'error' as const }));
+        if (result.status === 'verified') {
+          code = result.code ?? (result.alreadyVerified ? 101 : 100);
+          if (
+            result.referenceId.length > 0 &&
+            result.referenceId.length <= 128 &&
+            result.referenceId.trim() === result.referenceId &&
+            // Deleted evidence has no order identity against which an echoed code can be checked.
+            result.orderCode === undefined &&
+            (result.code === undefined || result.code === 100 || result.code === 101)
+          ) {
+            verified = true;
+            reference = result.referenceId;
+            reason = null;
+          } else reason = 'provider_mismatch';
+        } else if (result.status === 'rejected') {
+          code = result.code;
+          // Original attempt time is gone; -51 cannot manufacture a terminal financial fact.
+          if (!transientCodes.has(code) && code !== codeNotPaid) reason = 'provider_rejected';
+        }
+      }
+      await client.query(
+        `UPDATE purchase_ownership_claims
+            SET status=CASE WHEN $2 THEN 'verified'::purchase_status ELSE status END,
+                provider_reference=CASE WHEN $2 THEN $3 ELSE provider_reference END,
+                last_checked_at=clock_timestamp(),check_count=check_count+1,
+                last_provider_code=$4,review_reason=$5
+          WHERE id=$1`,
+        [row.id, verified, reference, code, reason],
+      );
+      await client.query('COMMIT');
+      counts.checked += 1;
+      if (verified) counts.verified += 1;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  return counts;
+}
+
 /**
  * The learner's own unsettled attempt, re-checked at most once a minute from the status endpoint,
  * so a learner whose callback never arrived sees the truth without waiting for reconciliation.
