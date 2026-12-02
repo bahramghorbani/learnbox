@@ -4,56 +4,17 @@
 
 ## Active work
 
-**All-pack subscriptions — RESUMED by owner after hourly limit, 2026-12-01.** Branch
-`feature/subscription-access-core` starts from pricing merge
-`1fd1fc90a6099d0287909004c7b6d6292c98f685` (PR #608). That pricing slice passed all four
-required checks on `e4efaacded50d02b19782d08684af7443c78efca`; the merge tree is identical.
-The [approved plan](docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md) remains authoritative.
-This slice addresses temporary rights separately from permanent ownership, expiry enforcement
-across schedules/frozen plans/Today/media and preservation of learning/payment history.
-Read-only discovery identified schedule/frozen-plan/Today bypasses. Parent verification also
-rejected an unconditional immutable-delete trigger (breaks account deletion), a time-dependent
-index predicate and automatic archived-content denial inconsistent with active-term guarantees.
-Ledger, exact-day expiry/revocation, privacy deletion and serialized catalog-availability guards
-are locally tested; the pre-Store full check/build/74-migration chain passed. Store/library now
-separate actual access from lasting ownership, and real queued-review HTTP regressions preserve
-progress while refusing new events after expiry/revocation. Bounded synthetic-transport browser QA
-covers the existing Store at phone/desktop widths, not deployed checkout. See the
+**All-pack subscriptions — access-core merged, next slices pending (2026-12-02).**
+Pricing PR #608 and access-core [PR #609](https://github.com/bahramghorbani/learnbox/pull/609)
+are merged; stable facts are in `PROJECT_STATE.md` and the
 [checkpoint evidence](docs/evidence/SUBSCRIPTION_ACCESS_IMPLEMENTATION.md).
-Worker v11 now refuses non-public cache reads. Under the exact-true subscription gate, a single
-canonical query distinguishes temporary-only media (private, no-store) from lasting rights;
-flag-off/free/permanent behavior is retained. Temporary card responses carry a DB-relative window;
-the mounted UI pauses expired/revoked temporary cards without deleting progress or queued answers.
-Dual-clock deadlines include request latency and sleep; visible sessions revalidate on focus,
-visibility, cutoff and a bounded interval. A strong independent review found two refresh/account
-races; both were reproduced with five failing tests, then corrected by whole-read generation
-fencing and cookie-owner consistency checks on state/card reads. A further Today preview
-regression was reproduced and repaired without changing frozen sessions. Latest mounted tests
-pass 15/15; strong review closed the read-race findings and bounded presentation follow-up found
-no actionable issue. Legacy already-delivered/cache bytes are not retroactively revoked.
-Docker now accepts disposable writes; no Docker restart, repair or cleanup was performed by this
-work. The native-TLS root run had failed because the dump container could not see its CA path.
-Read-only public-CA mounting plus a synthetic certificate valid for Docker's host alias restores
-the actual restricted backup pg_dump proof (19/19 role tests). A later root run reached 1538 website
-passes but failed an obsolete worker security assertion; that assertion now enforces the safer
-named-cache boundary. Full root check/build/74 migrations then passed on the unchanged staged
-checkpoint. Final integration also wires the default-off access flag through the repository Compose
-and sets Learner candidate 1.9.0 (additive feature); actual Compose tests pass 9/9. Final-candidate
-local check/build and 74-migration validation passed on the unchanged committed tree
-`0b438faf263dc6d81bbcbe830e7b5c51234a0cc2`. After restart, commit
-`f0abb34631844a054680ad47b91c7e6e39a3b061` was verified clean, scanned and pushed;
-[PR #609](https://github.com/bahramghorbani/learnbox/pull/609) is open. Exact-final-head CI,
-merge and atomic fulfillment remain pending. Both Vercel statuses on the implementation head
-explicitly report blocked deployments, and its GitHub deployment count is zero; effective
-hosting settings remain unverified after the earlier authenticated inventory returned 403.
-No complete subscription capability is
-claimed. Admin candidate 1.8.0 and pricing/UI remain default-off and unpublished.
-CI caught a card-window test transport mismatch: the local database used verified TLS, while CI's
-disposable service is plaintext. The five 503 failures reproduced locally; a suite-scoped fixture
-correction passes all six cases on both transports without changing production TLS or runtime
-code. Replacement-head full checks and required CI remain mandatory before merge.
+The [approved plan](docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md) still governs remaining work:
+atomic paid fulfillment, checkout and Store subscription banner, subscriber monitoring,
+Bazaar/Sibapp renewal/restore and native compatibility. None is claimed complete.
+Existing permanent purchases, progress, frozen sessions and queued answers must remain intact.
 No live migration, external SKU, paid test, store submission, deploy, activation, tag or public
-release is authorized by repository implementation.
+release is authorized by repository implementation. Learner 1.9.0 and Admin 1.8.0 remain candidates.
+This checkpoint only synchronizes merged-state documentation; it starts no new payment slice.
 
 **Admin phone sign-in visibility fix — IN REVIEW.** Production still has the OTP server route and
 SMS configuration enabled, but the running Admin artifact was built without
