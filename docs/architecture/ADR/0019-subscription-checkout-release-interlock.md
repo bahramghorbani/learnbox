@@ -1,0 +1,43 @@
+# ADR 0019 — Subscription checkout release interlock
+
+- Status: accepted reversible safety default for repository implementation; not approval to sell.
+- Date: 2026-12-02.
+- Scope: all-pack subscriptions only; permanent-pack checkout and existing access are unchanged.
+
+## Context
+
+The authenticated browser and native WebViews share the public app origin and learner cookie.
+`LearnBoxNative`, a client-provided channel and User-Agent are not trusted purchase-channel
+credentials. Hiding a banner cannot stop an authenticated direct POST. Enabling only the sales and
+access flags would therefore expose external web billing to unsupported native contexts.
+
+## Decision
+
+`subscriptionCheckoutChannelVerified()` is an unconditional false release interlock, with no
+environment override. POST refuses checkout before database/provider construction, and GET hides
+all purchasable offers while retaining existing access-period metadata. The independent flags
+remain exact-true/default-off but are insufficient to enable HTTP subscription sales.
+
+This is containment, not a completed channel-authentication solution. Protocol tests may explicitly
+mock this interlock to exercise dormant route behavior; the separate channel-boundary suite MUST
+use the real implementation and prove that authenticated requests cannot create orders or call the
+gateway even when every sales flag is true and the client claims `web`.
+
+## Consequences and exit conditions
+
+- The web subscription flow is not sellable in this checkpoint; the feature remains partial.
+- Do not use a client-supplied header, inferred User-Agent, or a new `VERIFIED=true` flag as a fix.
+- Before removing the interlock, separately design and review a trusted channel/session boundary
+  or genuine web-only checkout isolation, including native navigation, cookies and all deployed
+  client versions. No domain/deployment/identity change is selected or performed by this ADR.
+- Provider-confirmed native subscription contracts must establish exact duration, historical
+  renewal prices, restore, cancellation, expiry, refund/revocation and authoritative updates.
+- Retained deleted-account attempts still need an operational reconciliation/support path;
+  preservation is not verification, account restoration, a refund, or an access grant.
+- Owner approval remains necessary for live migrations, paid tests, external SKUs, deployment,
+  activation and release. A merge or green CI does not remove any exit condition.
+
+## Rollback
+
+Keep new sales off. Retain the additive ledger and paid rights/evidence; do not roll back by deleting
+payment/access records or disabling existing access. No automatic purge or refund is introduced.

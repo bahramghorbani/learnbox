@@ -63,6 +63,8 @@ function sessionStore(overrides: { userId?: string | null; recent?: boolean } = 
 }
 
 const transactionRow = {
+  purchaseKind: 'pack' as const,
+  subscription: null,
   transactionId: '44444444-4444-4444-8444-444444444444',
   userId: '55555555-5555-4555-8555-555555555555',
   packId: 'paid-pack',
@@ -246,6 +248,51 @@ describe('M2.4 Admin transactions route', () => {
     );
   });
 
+  it('forwards subscription and strict UTC date bounds with the monitor explicitly enabled', async () => {
+    const store = transactionsStore();
+    const route = createAdminTransactionsRoute({
+      enabled: true,
+      config,
+      sessionStore: sessionStore(),
+      store,
+      now: () => now,
+      environment: { LEARNBOX_SUBSCRIPTION_ADMIN_ENABLED: 'true' },
+    });
+    const response = await route(
+      get(
+        '/api/store/transactions?kind=subscription&from=2026-12-01T00:00:00.000Z&to=2026-12-03T00:00:00.000Z',
+      ),
+    );
+    expect(store.listTransactions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        purchaseKind: 'subscription',
+        from: '2026-12-01T00:00:00.000Z',
+        to: '2026-12-03T00:00:00.000Z',
+      }),
+    );
+    expect(await response.json()).toMatchObject({ subscriptionMonitoringEnabled: true });
+  });
+  it.each([undefined, 'false', 'TRUE', '1', ''])(
+    'does not advertise subscription monitoring for flag %s',
+    async (flag) => {
+      const store = transactionsStore();
+      const route = createAdminTransactionsRoute({
+        enabled: true,
+        config,
+        sessionStore: sessionStore(),
+        store,
+        now: () => now,
+        environment: { LEARNBOX_SUBSCRIPTION_ADMIN_ENABLED: flag },
+      });
+      const response = await route(
+        get('/api/store/transactions?kind=subscription&from=invalid&to=2026-02-31T00:00:00.000Z'),
+      );
+      expect(await response.json()).toMatchObject({ subscriptionMonitoringEnabled: false });
+      expect(store.listTransactions).toHaveBeenCalledWith(
+        expect.objectContaining({ from: undefined, to: undefined }),
+      );
+    },
+  );
   it('drops hostile or unknown filter values instead of forwarding them', async () => {
     const store = transactionsStore();
     const route = createAdminTransactionsRoute({

@@ -43,6 +43,7 @@ services:
       LEARNBOX_DYNAMIC_SPLASH_ENABLED: ${LEARNBOX_DYNAMIC_SPLASH_ENABLED:-false}
       # Temporary account rights require migrations 0073/0074 and separate activation approval.
       LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED: ${LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED:-false}
+      LEARNBOX_SUBSCRIPTION_SALES_ENABLED: ${LEARNBOX_SUBSCRIPTION_SALES_ENABLED:-false}
       # LB-B35 CP4 server flags. All default off; each is activated separately and only after review.
       LEARNBOX_TZ_PERSIST: ${LEARNBOX_TZ_PERSIST:-false}
       LEARNBOX_QUEUE_QUARANTINE: ${LEARNBOX_QUEUE_QUARANTINE:-false}

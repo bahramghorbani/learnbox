@@ -4,7 +4,7 @@
 
 ## Active work
 
-**All-pack subscriptions — access-core merged, next slices pending (2026-12-02).**
+**All-pack subscriptions — commerce implementation in progress (2026-12-02).**
 Pricing PR #608 and access-core [PR #609](https://github.com/bahramghorbani/learnbox/pull/609)
 are merged; stable facts are in `PROJECT_STATE.md` and the
 [checkpoint evidence](docs/evidence/SUBSCRIPTION_ACCESS_IMPLEMENTATION.md).
@@ -14,7 +14,30 @@ Bazaar/Sibapp renewal/restore and native compatibility. None is claimed complete
 Existing permanent purchases, progress, frozen sessions and queued answers must remain intact.
 No live migration, external SKU, paid test, store submission, deploy, activation, tag or public
 release is authorized by repository implementation. Learner 1.9.0 and Admin 1.8.0 remain candidates.
-This checkpoint only synchronizes merged-state documentation; it starts no new payment slice.
+Owner authorized continuing the remaining process to completion on 2026-12-02. Active branch
+`feature/subscription-commerce-core` starts from checkpoint merge
+`b25277ba27eb58be80d0f4a34e90bf90e0909f0e`. Parent owns mutations; a read-only native-provider
+contract audit runs separately. First scope: additive order/attempt subjects and immutable
+subscription snapshots, atomic verified-payment fulfillment, replay/race/rollback/privacy safety,
+and the complete legacy purchase regression. No new capability is claimed yet. Repository tests
+use disposable synthetic Postgres and fixture providers, never real transactions. Follow-on
+checkout/banner/Admin/native work stays on the approved plan, with external and live gates intact.
+
+Checkpoint update: immutable subscription order/attempt snapshots, atomic fulfillment, web checkout
+protocol, top-of-Store banner and existing Admin payment monitoring are implemented on this branch.
+Focused synthetic PostgreSQL commerce/privacy regressions pass (66 tests); HTTP/banner/interlock
+regressions pass (30 tests), and Admin routes/credit presentation pass (38 tests). Full candidate
+gates and independent review are additional checkpoint requirements; no merge or sales readiness is claimed here.
+Deletion during external verification was reproduced for both subscriptions and permanent packs;
+minimal unresolved evidence now survives with no entitlement keys or purchase timestamp. Automatic
+reconciliation of retained claims is NOT implemented. Learner receipt/history now includes its own
+subscription attempts without manufacturing permanent-pack ownership.
+All HTTP subscription sales/offers are unconditionally interlocked off, even with sales flags true:
+[ADR 0019](docs/architecture/ADR/0019-subscription-checkout-release-interlock.md).
+This contains native direct-POST leakage without pretending that User-Agent or the client bridge
+is a trusted channel. Web/native channel architecture, retained-claim operational recovery and
+Bazaar/Sibapp lifecycle proof remain pre-sale blockers. Current APIs and synthetic component QA are
+not deployed/authenticated E2E or paid-provider evidence. No live system was changed.
 
 **Admin phone sign-in visibility fix — IN REVIEW.** Production still has the OTP server route and
 SMS configuration enabled, but the running Admin artifact was built without

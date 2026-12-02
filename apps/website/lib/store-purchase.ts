@@ -51,17 +51,20 @@ export type CreatePurchaseOutcome =
   /** The gateway was unreachable. Nothing was recorded; the learner may retry. */
   | { status: 'provider_error' };
 
+export type PaymentReviewReason =
+  'already_entitled' | 'duplicate_verified_payment' | 'subscription_channel_overlap';
+
 export type VerifyPurchaseOutcome =
   | {
       status: 'verified';
       purchaseId: string;
-      packId: string;
+      packId: string | null;
       amountTomans: number;
       referenceId: string | null;
       /** False when the entitlement already existed — a replay, still a success. */
       entitlementCreated: boolean;
       /** Set when this payment could not create a new entitlement and needs operator review. */
-      reviewReason?: 'already_entitled';
+      reviewReason?: PaymentReviewReason;
     }
   /** The learner abandoned the gateway, or the gateway reported a non-OK return. */
   | { status: 'cancelled'; purchaseId: string }
@@ -78,7 +81,7 @@ export type VerifyPurchaseOutcome =
 
 export type PurchaseRecord = {
   purchaseId: string;
-  packId: string;
+  packId: string | null;
   packName: string | null;
   amountTomans: number;
   status: string;
@@ -341,12 +344,17 @@ async function grantVerified(
   referenceId: string,
   providerCode: number | null,
   source: CheckSource,
-): Promise<{ updated: boolean; entitlementCreated: boolean }> {
+  subscriptionUserId?: string,
+): Promise<{ updated: boolean; entitlementCreated: boolean; reviewReason?: PaymentReviewReason }> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Account deletion takes this row first; keep the same lock order for subscription settlement.
+    if (subscriptionUserId) {
+      await client.query('SELECT id FROM users WHERE id=$1::uuid FOR UPDATE', [subscriptionUserId]);
+    }
     const updated = (
-      await client.query<{ user_id: string; pack_id: string; order_id: string | null }>(
+      await client.query<{ user_id: string; pack_id: string | null; order_id: string | null }>(
         `UPDATE purchase_events
             SET status = 'verified', provider_reference = $2, verified_at = now(),
                 updated_at = now(), last_checked_at = now(), check_count = check_count + 1,
@@ -360,20 +368,38 @@ async function grantVerified(
       await client.query('ROLLBACK');
       return { updated: false, entitlementCreated: false };
     }
-    const granted =
-      ((
-        await client.query(
-          `INSERT INTO user_packs (user_id, pack_id, acquisition_type, purchase_event_id)
-           VALUES ($1::uuid, $2, 'purchased', $3::uuid)
-           ON CONFLICT (user_id, pack_id) DO NOTHING`,
-          [updated.user_id, updated.pack_id, purchaseId],
-        )
-      ).rowCount ?? 0) > 0;
-    if (!granted) {
-      await client.query(
-        `UPDATE purchase_events SET review_reason = 'already_entitled' WHERE id = $1::uuid`,
+    let granted: boolean;
+    let reviewReason: PaymentReviewReason | undefined;
+    if (updated.pack_id === null && updated.order_id !== null) {
+      const period = await client.query<{ id: string | null }>(
+        'SELECT public.fulfill_subscription_payment($1::uuid) AS id',
         [purchaseId],
       );
+      granted = period.rows[0]?.id != null;
+      if (!granted) {
+        const review = await client.query<{ review_reason: PaymentReviewReason }>(
+          'SELECT review_reason FROM purchase_events WHERE id=$1::uuid',
+          [purchaseId],
+        );
+        reviewReason = review.rows[0]?.review_reason;
+      }
+    } else {
+      granted =
+        ((
+          await client.query(
+            `INSERT INTO user_packs (user_id, pack_id, acquisition_type, purchase_event_id)
+         VALUES ($1::uuid, $2, 'purchased', $3::uuid)
+         ON CONFLICT (user_id, pack_id) DO NOTHING`,
+            [updated.user_id, updated.pack_id, purchaseId],
+          )
+        ).rowCount ?? 0) > 0;
+      if (!granted) {
+        reviewReason = 'already_entitled';
+        await client.query(
+          `UPDATE purchase_events SET review_reason = 'already_entitled' WHERE id = $1::uuid`,
+          [purchaseId],
+        );
+      }
     }
     if (updated.order_id) {
       await client.query(
@@ -387,13 +413,17 @@ async function grantVerified(
         client,
         updated.order_id,
         purchaseId,
-        granted ? 'verified' : 'already_entitled',
+        granted ? 'verified' : (reviewReason ?? 'already_entitled'),
         source,
         providerCode,
       );
     }
     await client.query('COMMIT');
-    return { updated: true, entitlementCreated: granted };
+    return {
+      updated: true,
+      entitlementCreated: granted,
+      ...(reviewReason ? { reviewReason } : {}),
+    };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;
@@ -473,7 +503,8 @@ export async function verifyPurchase(
   const found = await pool.query<{
     id: string;
     order_id: string | null;
-    pack_id: string;
+    pack_id: string | null;
+    user_id: string;
     amount_tomans: number;
     provider_amount: string | null;
     status: string;
@@ -483,7 +514,7 @@ export async function verifyPurchase(
     old_enough_to_fail: boolean;
   }>(
     `SELECT pe.id, pe.order_id, pe.pack_id, pe.amount_tomans, pe.provider_amount::text,
-            pe.status, pe.provider_reference, pe.review_reason, po.public_code,
+            pe.status, pe.provider_reference, pe.review_reason, pe.user_id, po.public_code,
             pe.created_at < now() - interval '30 minutes' AS old_enough_to_fail
        FROM purchase_events pe
        LEFT JOIN purchase_orders po ON po.id = pe.order_id
@@ -504,7 +535,13 @@ export async function verifyPurchase(
       ...base,
       referenceId: row.provider_reference,
       entitlementCreated: false,
-      ...(row.review_reason === 'already_entitled' ? { reviewReason: 'already_entitled' } : {}),
+      ...([
+        'already_entitled',
+        'duplicate_verified_payment',
+        'subscription_channel_overlap',
+      ].includes(row.review_reason ?? '')
+        ? { reviewReason: row.review_reason as PaymentReviewReason }
+        : {}),
     };
   }
   const callbackOk = source !== 'provider_callback' || input.callbackStatus === 'OK';
@@ -601,6 +638,7 @@ export async function verifyPurchase(
     verification.referenceId,
     verification.code ?? null,
     source,
+    row.pack_id === null ? row.user_id : undefined,
   );
   if (!granted.updated) {
     // A concurrent caller settled it first. Re-read once rather than assume which way it went.
@@ -612,7 +650,9 @@ export async function verifyPurchase(
     ...base,
     referenceId: verification.referenceId,
     entitlementCreated: granted.entitlementCreated,
-    ...(granted.entitlementCreated ? {} : { reviewReason: 'already_entitled' as const }),
+    ...(granted.entitlementCreated
+      ? {}
+      : { reviewReason: granted.reviewReason ?? ('already_entitled' as const) }),
   };
 }
 
@@ -708,14 +748,14 @@ export async function readPurchaseForLearner(
   if (!isLearnerUserId(userId) || !uuidPattern.test(purchaseId)) return null;
   const result = await pool.query<LearnerPurchaseRow>(
     `${learnerPurchaseSelect}
-      WHERE pe.id = $2::uuid AND pe.user_id = $1::uuid AND pe.pack_id IS NOT NULL`,
+      WHERE pe.id = $2::uuid AND pe.user_id = $1::uuid AND (pe.pack_id IS NOT NULL OR (pe.pack_id IS NULL AND po.snapshot ? 'duration_days'))`,
     [userId, purchaseId],
   );
   const row = result.rows[0];
   return row ? toPurchaseRecord(row) : null;
 }
 
-/** «خریدهای من»: the learner's own pack payment attempts, newest first. Commercial facts only. */
+/** «خریدهای من»: learner-owned pack/subscription attempts; historical names, never access grants. */
 export async function readLearnerPurchases(
   pool: Queryable,
   userId: string,
@@ -723,7 +763,7 @@ export async function readLearnerPurchases(
   if (!isLearnerUserId(userId)) return [];
   const result = await pool.query<LearnerPurchaseRow>(
     `${learnerPurchaseSelect}
-      WHERE pe.user_id = $1::uuid AND pe.pack_id IS NOT NULL
+      WHERE pe.user_id = $1::uuid AND (pe.pack_id IS NOT NULL OR (pe.pack_id IS NULL AND po.snapshot ? 'duration_days'))
       ORDER BY pe.created_at DESC
       LIMIT 50`,
     [userId],
@@ -733,7 +773,7 @@ export async function readLearnerPurchases(
 
 type LearnerPurchaseRow = {
   id: string;
-  pack_id: string;
+  pack_id: string | null;
   display_name: string | null;
   amount_tomans: number;
   status: string;

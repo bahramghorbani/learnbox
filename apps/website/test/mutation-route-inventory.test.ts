@@ -94,6 +94,10 @@ const INVENTORY: Record<string, Entry> = {
     // The call site, not the bare identifier: the import line would otherwise match first.
     authMarker: 'authenticateLearner(request)',
   },
+  'app/api/store/subscriptions/purchase/route.ts': {
+    category: 'guarded',
+    authMarker: 'authenticateLearner(request)',
+  },
   // Native store (Myket/Bazaar) initiation resolves an offered pack to its database-approved SKU before launch.
   'app/api/store/purchase/[store]/initiate/route.ts': {
     category: 'guarded',

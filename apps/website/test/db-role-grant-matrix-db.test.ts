@@ -231,12 +231,32 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
     for (const table of ['subscription_access_periods', 'subscription_access_revocations']) {
       await expectDenied(app, `INSERT INTO ${table} SELECT * FROM ${table} WHERE false`);
       await expectDenied(app, `UPDATE ${table} SET created_at=created_at WHERE false`);
-      await expectDenied(adminRole, `SELECT 1 FROM ${table}`);
+      // Column-level monitoring grants permit constant projections, not arbitrary fields.
+      await expectDenied(
+        adminRole,
+        `SELECT ${table === 'subscription_access_periods' ? 'user_id' : 'created_at'} FROM ${table}`,
+      );
       await expectDenied(adminRole, `DELETE FROM ${table} WHERE false`);
       expect(
         (await migrator.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n,
       ).toBeGreaterThanOrEqual(1);
     }
+    expect(
+      (
+        await adminRole.query(
+          'SELECT id,source_purchase_event_id,starts_at,expires_at FROM subscription_access_periods WHERE id=$1',
+          [period],
+        )
+      ).rows,
+    ).toHaveLength(1);
+    expect(
+      (
+        await adminRole.query(
+          'SELECT period_id,effective_at FROM subscription_access_revocations WHERE period_id=$1',
+          [period],
+        )
+      ).rows,
+    ).toHaveLength(1);
     await expectDenied(app, 'DELETE FROM subscription_access_revocations WHERE false');
     await admin.query(
       `INSERT INTO support_tickets (user_id,request_id,subject,message)

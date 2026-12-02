@@ -104,6 +104,16 @@ export function createAdminTransactionsRoute(
     const provider = url.searchParams.get('provider') ?? undefined;
     const channel = url.searchParams.get('channel') ?? undefined;
     const query = url.searchParams.get('q')?.trim() || undefined;
+    const purchaseKind = url.searchParams.get('kind');
+    const dateBound = (value: string | null) =>
+      value &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
+      Number.isFinite(Date.parse(value)) &&
+      new Date(value).toISOString() === value
+        ? value
+        : undefined;
+    const from = dateBound(url.searchParams.get('from'));
+    const to = dateBound(url.searchParams.get('to'));
     const limitRaw = url.searchParams.get('limit');
     // Unparseable filters are dropped rather than rejected: a bad query string should show the
     // unfiltered list, not an error page, and both values are parameterised regardless.
@@ -112,6 +122,12 @@ export function createAdminTransactionsRoute(
     try {
       const result = await dependencies.store.listTransactions({
         actorUserId: session.userId,
+        purchaseKind:
+          purchaseKind === 'pack' || purchaseKind === 'subscription' || purchaseKind === 'legacy'
+            ? purchaseKind
+            : undefined,
+        from,
+        to,
         packId: packId && packIdPattern.test(packId) ? packId : undefined,
         status: status && statusValues.has(status) ? status : undefined,
         provider: provider && providerValues.has(provider) ? provider : undefined,
@@ -123,6 +139,8 @@ export function createAdminTransactionsRoute(
       if (result.status === 'forbidden') return notFound();
       return json({
         transactions: result.rows,
+        subscriptionMonitoringEnabled:
+          dependencies.environment?.LEARNBOX_SUBSCRIPTION_ADMIN_ENABLED === 'true',
         reconciliationEnabled: reconciliationEnabled(dependencies.environment ?? process.env),
       });
     } catch {
