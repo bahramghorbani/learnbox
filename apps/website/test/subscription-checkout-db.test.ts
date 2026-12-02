@@ -12,6 +12,7 @@ import {
   readPurchaseForLearner,
 } from '../lib/store-purchase';
 import { deleteAccount } from '../lib/account-deletion-store';
+import { guardForcedTeardown } from './support/forced-teardown-guard';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = databaseUrl ? describe : describe.skip;
@@ -21,12 +22,16 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
   const priceId = randomUUID();
   let root: Pool;
   let pool: Pool;
+  let teardown: ReturnType<typeof guardForcedTeardown>;
+  let rootTeardown: ReturnType<typeof guardForcedTeardown>;
   beforeAll(async () => {
     root = new Pool({ connectionString: databaseUrl });
+    rootTeardown = guardForcedTeardown(root);
     await root.query(`CREATE DATABASE "${name}"`);
     const scoped = new URL(databaseUrl!);
     scoped.pathname = `/${name}`;
     pool = new Pool({ connectionString: scoped.toString(), max: 2 });
+    teardown = guardForcedTeardown(pool);
     const dir = path.resolve(process.cwd(), '../../database/migrations');
     for (const file of (await readdir(dir)).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort())
       await pool.query(await readFile(path.join(dir, file), 'utf8'));
@@ -45,6 +50,8 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
   });
   afterAll(async () => {
     vi.unstubAllEnvs();
+    teardown?.beginTeardown();
+    rootTeardown?.beginTeardown();
     await pool?.end();
     if (root) {
       await root.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
