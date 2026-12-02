@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadSyncQueue, saveSyncQueue, type SyncQueueStorage } from '../src/index.js';
+import {
+  loadSyncQueue,
+  saveSyncQueue,
+  queueForRetry,
+  type SyncQueueStorage,
+} from '../src/index.js';
 
 class MemoryStorage implements SyncQueueStorage {
   private values = new Map<string, string>();
@@ -38,6 +43,28 @@ describe('offline sync storage', () => {
         nextAttemptAt: new Date('2026-07-26T12:00:00.000Z'),
       },
     ]);
+  });
+
+  it('legacy reader preserves unknown pause metadata but does not enforce it', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      'review-sync',
+      JSON.stringify([
+        {
+          clientEventId: 'legacy-pause-1',
+          payload: { cardId: 'card-1' },
+          attempts: 0,
+          nextAttemptAt: '2026-07-26T12:00:00.000Z',
+          pausedForAccess: true,
+        },
+      ]),
+    );
+    const loaded = loadSyncQueue(storage, 'review-sync');
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0]).toMatchObject({ pausedForAccess: true });
+    expect(queueForRetry(loaded, new Date('2026-07-26T12:01:00Z'))).toHaveLength(1);
+    saveSyncQueue(storage, 'review-sync', loaded);
+    expect(JSON.parse(storage.getItem('review-sync')!)[0].pausedForAccess).toBe(true);
   });
 
   it('fails closed for malformed persisted data and removes the corrupted queue', () => {

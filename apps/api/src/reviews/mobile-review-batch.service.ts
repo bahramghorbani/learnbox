@@ -287,6 +287,9 @@ export class MobileReviewBatchService {
         reconciliationCursor: result.reconciliationCursor,
       };
     } catch (error) {
+      if (error instanceof Error && error.name === 'ReviewAccessExpiredError') {
+        return { status: 'validation', clientEventId: item.clientEventId };
+      }
       const conflict = error as ReviewIdempotencyConflictError;
       if (conflict instanceof Error && conflict.name === 'ReviewIdempotencyConflictError') {
         return { status: 'idempotencyConflict', clientEventId: item.clientEventId };

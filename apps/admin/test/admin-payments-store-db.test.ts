@@ -65,6 +65,13 @@ beforeAll(async () => {
     .filter((name) => /^\d{4}_.+\.sql$/.test(name))
     .sort()) {
     await pool.query(readFileSync(join(migrationsDir, file), 'utf8'));
+    if (file.startsWith('0022_')) {
+      const roles = readFileSync(join(repoRoot, 'infrastructure/database/db-roles-p0.sql'), 'utf8')
+        .split('\n')
+        .filter((line) => !line.startsWith('\\'))
+        .join('\n');
+      await pool.query(roles);
+    }
   }
 
   await pool.query(
@@ -315,6 +322,102 @@ suite('Store transactions — authorization against the canonical schema', () =>
           { channel: 'android_myket', verifiedCount: 1, revenueTomans: 75000 },
         ]),
       },
+    });
+    expect(await ledgerFingerprint()).toEqual(before);
+  });
+
+  it('distinguishes immutable subscription purchases and access under the restricted Admin role', async () => {
+    const priceId = randomUUID();
+    await pool.query(
+      "INSERT INTO subscription_price_versions(id,duration_days,revision,price_tomans,reason) VALUES($1,365,1,995000,'Synthetic monitor fixture')",
+      [priceId],
+    );
+    const order = (
+      await pool.query(
+        "INSERT INTO purchase_orders(user_id,pack_id,environment,amount_tomans,pack_display_name,subscription_price_version_id) VALUES($1,NULL,'sandbox',995000,'Synthetic subscription',$2) RETURNING id",
+        [learner, priceId],
+      )
+    ).rows[0];
+    const payment = (
+      await pool.query(
+        "INSERT INTO purchase_events(user_id,provider,environment,provider_purchase_id,amount_tomans,status,order_id,provider_amount,provider_currency,subscription_price_version_id) VALUES($1,'zarinpal','sandbox',$2,995000,'verified',$3,9950000,'IRR',$4) RETURNING id",
+        [learner, `synthetic-${randomUUID()}`, order.id, priceId],
+      )
+    ).rows[0];
+    const period = (
+      await pool.query('SELECT public.fulfill_subscription_payment($1::uuid) AS id', [payment.id])
+    ).rows[0];
+    await pool.query(
+      "INSERT INTO subscription_price_versions(id,duration_days,revision,price_tomans,reason) VALUES($1,365,2,1100000,'Synthetic new price')",
+      [randomUUID()],
+    );
+    const before = await ledgerFingerprint();
+    const client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE learnbox_admin');
+    const restricted = {
+      connect: async () => ({ query: client.query.bind(client), release: () => undefined }),
+      query: client.query.bind(client),
+    };
+    try {
+      const monitored = new PostgresAdminPaymentsStore(restricted as never, true);
+      expect(
+        await monitored.listTransactions({ actorUserId: outsider, purchaseKind: 'subscription' }),
+      ).toEqual({ status: 'forbidden' });
+      const result = await monitored.listTransactions({
+        actorUserId: superAdmin,
+        purchaseKind: 'subscription',
+        query: learner,
+        from: '2000-01-01T00:00:00.000Z',
+        to: '2100-01-01T00:00:00.000Z',
+      });
+      expect(result.status).toBe('ok');
+      if (result.status !== 'ok') throw new Error('forbidden');
+      expect(result.rows).toHaveLength(1);
+      expect(result.rows[0]).toMatchObject({
+        purchaseKind: 'subscription',
+        amountTomans: 995000,
+        userId: learner,
+        subscription: {
+          priceVersionId: priceId,
+          durationDays: 365,
+          renewal: 'manual',
+          remainingSeconds: expect.any(Number),
+          startsAt: expect.any(String),
+          expiresAt: expect.any(String),
+        },
+      });
+      expect(result.rows[0].subscription!.remainingSeconds).toBeGreaterThan(0);
+      expect(
+        await monitored.listTransactions({
+          actorUserId: superAdmin,
+          purchaseKind: 'subscription',
+          to: '2000-01-01T00:00:00.000Z',
+        }),
+      ).toMatchObject({ status: 'ok', rows: [] });
+      await expect(
+        client.query('SELECT user_id FROM subscription_access_periods'),
+      ).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    await pool.query(
+      'INSERT INTO subscription_access_revocations(period_id,effective_at) VALUES($1,clock_timestamp())',
+      [period.id],
+    );
+    const revoked = await new PostgresAdminPaymentsStore(pool as never, true).listTransactions({
+      actorUserId: superAdmin,
+      purchaseKind: 'subscription',
+    });
+    expect(revoked).toMatchObject({
+      status: 'ok',
+      rows: [
+        {
+          status: 'verified',
+          subscription: { revokedAt: expect.any(String), remainingSeconds: 0 },
+        },
+      ],
     });
     expect(await ledgerFingerprint()).toEqual(before);
   });

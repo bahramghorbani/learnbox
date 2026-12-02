@@ -33,7 +33,20 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 /** Free-text search accepts only identifier-shaped input: Authority, RefID, order code, uuid. */
 const searchPattern = /^[A-Za-z0-9-]{4,64}$/;
 
+export type AdminSubscription = {
+  priceVersionId: string;
+  durationDays: number;
+  startsAt: string | null;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  remainingSeconds: number;
+  checkedAt: string;
+  renewal: 'manual' | 'unverified';
+};
+
 export type AdminTransactionRow = {
+  purchaseKind: 'pack' | 'subscription' | 'legacy';
+  subscription: AdminSubscription | null;
   /** The internal LearnBox transaction id support quotes back to the learner. */
   transactionId: string;
   userId: string;
@@ -145,7 +158,10 @@ function timestamp(value: unknown): string | null {
 }
 
 export class PostgresAdminPaymentsStore {
-  constructor(private readonly pool: DatabasePool) {}
+  constructor(
+    private readonly pool: DatabasePool,
+    private readonly subscriptionMonitoringEnabled = false,
+  ) {}
 
   private async hasRole(
     client: Queryable,
@@ -170,6 +186,9 @@ export class PostgresAdminPaymentsStore {
     actorUserId: string;
     packId?: string;
     status?: string;
+    purchaseKind?: 'pack' | 'subscription' | 'legacy';
+    from?: string;
+    to?: string;
     /** Server-allowlisted provider value from the route. */
     provider?: string;
     /** Server-allowlisted distribution channel value from the route. */
@@ -187,8 +206,26 @@ export class PostgresAdminPaymentsStore {
       }
       const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
       const query = input.query && searchPattern.test(input.query) ? input.query : null;
+      const subject = this.subscriptionMonitoringEnabled
+        ? "CASE WHEN pe.subscription_price_version_id IS NOT NULL THEN 'subscription' WHEN pe.pack_id IS NOT NULL THEN 'pack' ELSE 'legacy' END"
+        : "CASE WHEN pe.pack_id IS NOT NULL THEN 'pack' ELSE 'legacy' END";
+      const subscriptionProjection = this.subscriptionMonitoringEnabled
+        ? `,
+        sp.id AS subscription_price_version_id,sp.duration_days,
+        sap.starts_at,sap.expires_at,sar.effective_at AS revoked_at,
+        clock_timestamp() AS subscription_checked_at,
+        CASE WHEN sap.starts_at<=clock_timestamp() THEN
+          GREATEST(0,extract(epoch FROM (LEAST(sap.expires_at,COALESCE(sar.effective_at,sap.expires_at))-clock_timestamp())))
+          ELSE 0 END AS remaining_seconds`
+        : '';
+      const subscriptionJoins = this.subscriptionMonitoringEnabled
+        ? `
+        LEFT JOIN subscription_price_versions sp ON sp.id=pe.subscription_price_version_id
+        LEFT JOIN subscription_access_periods sap ON sap.source_purchase_event_id=pe.id
+        LEFT JOIN subscription_access_revocations sar ON sar.period_id=sap.id`
+        : '';
       const result = await client.query(
-        `SELECT pe.id,
+        `SELECT ${subject} AS purchase_kind ${subscriptionProjection}, pe.id,
                 pe.user_id,
                 pe.pack_id,
                 COALESCE(po.pack_display_name, p.display_name) AS display_name,
@@ -226,7 +263,7 @@ export class PostgresAdminPaymentsStore {
                 END AS auto_check
            FROM purchase_events pe
            LEFT JOIN packs p ON p.id = pe.pack_id
-           LEFT JOIN purchase_orders po ON po.id = pe.order_id
+           LEFT JOIN purchase_orders po ON po.id = pe.order_id ${subscriptionJoins}
           WHERE ($2::text IS NULL OR pe.pack_id = $2)
             AND ($3::text IS NULL OR pe.status::text = $3)
             AND ($4::text IS NULL
@@ -241,6 +278,9 @@ export class PostgresAdminPaymentsStore {
                      AND pe.check_count >= ${maxAutomaticChecks}))
             AND ($7::text IS NULL OR pe.provider::text = $7)
             AND ($8::text IS NULL OR po.channel = $8)
+            AND ($9::text IS NULL OR (${subject})=$9)
+            AND ($10::timestamptz IS NULL OR pe.created_at >= $10)
+            AND ($11::timestamptz IS NULL OR pe.created_at < $11)
           ORDER BY pe.created_at DESC
           LIMIT $1`,
         [
@@ -252,11 +292,29 @@ export class PostgresAdminPaymentsStore {
           input.needsReview === true,
           input.provider ?? null,
           input.channel ?? null,
+          this.subscriptionMonitoringEnabled ? (input.purchaseKind ?? null) : null,
+          input.from ?? null,
+          input.to ?? null,
         ],
       );
       return {
         status: 'ok',
         rows: result.rows.map((row) => ({
+          purchaseKind: row.purchase_kind as 'pack' | 'subscription' | 'legacy',
+          subscription:
+            typeof row.subscription_price_version_id === 'string'
+              ? {
+                  priceVersionId: row.subscription_price_version_id,
+                  durationDays: Number(row.duration_days),
+                  startsAt: timestamp(row.starts_at),
+                  expiresAt: timestamp(row.expires_at),
+                  revokedAt: timestamp(row.revoked_at),
+                  remainingSeconds: Math.floor(Number(row.remaining_seconds)),
+                  checkedAt: timestamp(row.subscription_checked_at) ?? '',
+                  renewal:
+                    row.provider === 'zarinpal' ? ('manual' as const) : ('unverified' as const),
+                }
+              : null,
           transactionId: String(row.id),
           userId: String(row.user_id),
           packId: text(row.pack_id),

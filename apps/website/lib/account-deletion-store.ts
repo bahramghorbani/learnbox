@@ -167,6 +167,40 @@ export async function deleteAccount(
       [input.userId, input.subjectHash],
     );
 
+    // Schema capability, not a feature flag: stopping sales/access must never erase paid evidence.
+    // Keeps account deletion runnable before additive commerce migration 0075 is installed.
+    const subscriptionSchema = await client.query<{ present: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='purchase_ownership_claims'
+          AND column_name='subscription_price_version_id') AS present`,
+    );
+    let subscriptionPreserved = 0;
+    if (subscriptionSchema.rows[0]?.present) {
+      // An unresolved pack/subscription attempt may still have received money at the gateway while
+      // deletion wins the verification race. Retain the same minimal recovery handle, environment
+      // and exact settlement unit; unresolved records have NO entitlement keys/purchase time.
+      // They require provider reconciliation, never automatic restoration to a recreated account.
+      const claims = await client.query(
+        `INSERT INTO purchase_ownership_claims
+           (provider,provider_purchase_id,product_id,pack_id,amount_tomans,provider_reference,
+            retain_until,subject_hash,entitlement_keys,status,purchased_at,subscription_price_version_id,
+            environment,provider_amount,provider_currency)
+         SELECT pe.provider,pe.provider_purchase_id,NULL,pe.pack_id,pe.amount_tomans,pe.provider_reference,
+                now()+interval '5 years',$2,
+                CASE WHEN pe.status IN ('verified','refunded','revoked')
+                  THEN ARRAY['subscription:all-packs'] ELSE ARRAY[]::text[] END,pe.status,
+                CASE WHEN pe.status IN ('verified','refunded','revoked')
+                  THEN COALESCE(pe.verified_at,pe.created_at) ELSE NULL END,
+                pe.subscription_price_version_id,pe.environment,pe.provider_amount,pe.provider_currency
+           FROM purchase_events pe
+          WHERE pe.user_id=$1 AND (pe.subscription_price_version_id IS NOT NULL
+            OR (pe.pack_id IS NOT NULL AND pe.status NOT IN ('verified','refunded','revoked')))
+         ON CONFLICT (provider,provider_purchase_id) DO NOTHING`,
+        [input.userId, input.subjectHash],
+      );
+      subscriptionPreserved = claims.rowCount ?? 0;
+    }
+
     // 3. Clear live learner data, children first.
     const counts: Record<string, number> = {};
     for (const table of LEARNER_DATA_TABLES) {
@@ -199,7 +233,7 @@ export async function deleteAccount(
       reviewEventsRemoved: counts.review_events ?? 0,
       schedulesRemoved: counts.card_schedules ?? 0,
       sessionsRemoved: counts.mobile_learner_sessions ?? 0,
-      purchasesPreserved: preserved.rowCount ?? 0,
+      purchasesPreserved: (preserved.rowCount ?? 0) + subscriptionPreserved,
     };
 
     const audit = await client.query<{ id: string }>(

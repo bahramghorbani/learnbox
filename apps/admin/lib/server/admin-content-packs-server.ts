@@ -286,7 +286,10 @@ export function createAdminContentPacksServer(dependencies: {
       enabled: storeConfig.enabled,
       config: storeConfig,
       sessionStore,
-      store: new PostgresAdminPaymentsStore(pool),
+      store: new PostgresAdminPaymentsStore(
+        pool,
+        dependencies.environment.LEARNBOX_SUBSCRIPTION_ADMIN_ENABLED === 'true',
+      ),
       now: dependencies.now,
       environment: dependencies.environment,
     };

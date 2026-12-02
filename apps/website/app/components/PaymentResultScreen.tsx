@@ -141,7 +141,11 @@ export function PaymentResultScreen({
           <>
             <Bobo expression="celebrate" size={110} />
             <h1 className="payment-result-title success">پرداخت با موفقیت انجام شد</h1>
-            <p className="payment-result-note">بسته به بسته‌های شما اضافه شد.</p>
+            <p className="payment-result-note">
+              {state.purchase.packId === null
+                ? 'پرداخت اشتراک ثبت شد؛ وضعیت و زمان شروع دوره را در فروشگاه بررسی کنید.'
+                : 'بسته به بسته‌های شما اضافه شد.'}
+            </p>
             <dl className="payment-receipt">
               <div>
                 <dt>بسته</dt>

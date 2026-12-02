@@ -284,6 +284,208 @@ suite('subscription access foundation (real PostgreSQL)', () => {
     },
   );
 
+  it('refuses a new review if access is revoked after schedule authorization', async () => {
+    vi.stubEnv('LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED', 'true');
+    const periodId = await period();
+    const store = new PostgresReviewEventStore(pool, undefined, packAccessSql);
+    const original = store.ensureApprovedSchedule.bind(store);
+    let release!: () => void;
+    let reached!: () => void;
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const authorized = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    vi.spyOn(store, 'ensureApprovedSchedule').mockImplementation(async (...args) => {
+      const result = await original(...args);
+      reached();
+      await barrier;
+      return result;
+    });
+    const service = new MobileReviewBatchService(store);
+    const item = {
+      contentId: 'subscription-test-card',
+      grade: 'remembered' as const,
+      occurredAt: new Date(),
+      clientEventId: 'subscription-revocation-inflight',
+    };
+    const submission = service.submit({ userId: user, items: [item] });
+    try {
+      await authorized;
+      await pool.query(
+        'INSERT INTO subscription_access_revocations (period_id,effective_at) VALUES ($1,CURRENT_TIMESTAMP)',
+        [periodId],
+      );
+      expect(await canLearnerAccessPack(pool, 'sub-paid', user)).toBe(false);
+    } finally {
+      release();
+    }
+    expect(await submission).toEqual([{ status: 'validation', clientEventId: item.clientEventId }]);
+    expect(
+      (
+        await pool.query(
+          'SELECT count(*)::int AS n FROM review_events WHERE user_id=$1 AND client_event_id=$2',
+          [user, item.clientEventId],
+        )
+      ).rows[0].n,
+    ).toBe(0);
+  });
+
+  it('uses statement time when the subscription expires during the review transaction', async () => {
+    vi.stubEnv('LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED', 'true');
+    await period(180, "CURRENT_TIMESTAMP - interval '180 days' + interval '2 seconds'");
+    const store = new PostgresReviewEventStore(pool, undefined, packAccessSql);
+    const authorized = vi.spyOn(store, 'ensureApprovedSchedule');
+    const write = vi.spyOn(store, 'writeAtomically');
+    const service = new MobileReviewBatchService(store);
+    await pool.query(`CREATE FUNCTION synthetic_slow_review() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM subscription_access_periods WHERE user_id=NEW.user_id AND expires_at > CURRENT_TIMESTAMP) THEN
+          RAISE EXCEPTION 'synthetic review transaction started after expiry';
+        END IF;
+        PERFORM pg_sleep(3); RETURN NEW;
+      END $$;
+      CREATE TRIGGER synthetic_slow_review BEFORE INSERT ON review_events
+      FOR EACH ROW EXECUTE FUNCTION synthetic_slow_review()`);
+    try {
+      const item = {
+        contentId: 'subscription-test-card',
+        grade: 'remembered' as const,
+        occurredAt: new Date(),
+        clientEventId: 'subscription-expiry-in-transaction',
+      };
+      expect(await service.submit({ userId: user, items: [item] })).toEqual([
+        { status: 'validation', clientEventId: item.clientEventId },
+      ]);
+      expect(await authorized.mock.results[0].value).not.toBeNull();
+      expect(write).toHaveBeenCalledOnce();
+      expect(
+        (
+          await pool.query(
+            'SELECT count(*)::int AS n FROM review_events WHERE user_id=$1 AND client_event_id=$2',
+            [user, item.clientEventId],
+          )
+        ).rows[0].n,
+      ).toBe(0);
+    } finally {
+      await pool.query(
+        'DROP TRIGGER synthetic_slow_review ON review_events; DROP FUNCTION synthetic_slow_review()',
+      );
+    }
+  });
+
+  it('handles a duplicate write on a one-connection pool without waiting for another connection', async () => {
+    vi.stubEnv('LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED', 'true');
+    await period();
+    const store = new PostgresReviewEventStore(pool, undefined, packAccessSql);
+    const approved = await store.ensureApprovedSchedule(user, 'subscription-test-card');
+    expect(approved).not.toBeNull();
+    const input = {
+      userId: user,
+      cardId: card,
+      grade: 'remembered' as const,
+      occurredAt: new Date(),
+      clientEventId: 'subscription-direct-duplicate',
+    };
+    const first = await store.writeAtomically(input, approved!.schedule);
+    const replay = await store.writeAtomically(input, approved!.schedule);
+    expect(replay.idempotent).toBe(true);
+    expect(replay.event.id).toBe(first.event.id);
+  }, 5000);
+
+  it.each(['repeatable read', 'serializable'])(
+    'sees a committed revocation after claim with session default %s',
+    async (isolation) => {
+      vi.stubEnv('LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED', 'true');
+      const periodId = await period();
+      const base = new PostgresReviewEventStore(pool, undefined, packAccessSql);
+      const approved = await base.ensureApprovedSchedule(user, 'subscription-test-card');
+      expect(approved).not.toBeNull();
+      const scoped = new URL(url!);
+      scoped.pathname = `/${database}`;
+      const writer = new Pool({ connectionString: scoped.toString(), max: 1 });
+      const client = await writer.connect();
+      await client.query(`SET default_transaction_isolation TO '${isolation}'`);
+      let release!: () => void;
+      let reached!: () => void;
+      const barrier = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const inserted = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const wrapped = new Proxy(client, {
+        get(target, prop) {
+          if (prop === 'query')
+            return async (sql: string, ...args: unknown[]) => {
+              const result = await (target.query as (...a: unknown[]) => Promise<unknown>).call(
+                target,
+                sql,
+                ...args,
+              );
+              if (sql.startsWith('INSERT INTO review_events')) {
+                reached();
+                await barrier;
+              }
+              return result;
+            };
+          const value = Reflect.get(target, prop, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      const writerStore = new PostgresReviewEventStore(
+        { connect: async () => wrapped } as unknown as Pool,
+        undefined,
+        packAccessSql,
+      );
+      const input = {
+        userId: user,
+        cardId: card,
+        grade: 'remembered' as const,
+        occurredAt: new Date(),
+        clientEventId: `subscription-isolation-${isolation}`,
+      };
+      const before = (
+        await pool.query('SELECT * FROM card_schedules WHERE user_id=$1 AND card_id=$2', [
+          user,
+          card,
+        ])
+      ).rows;
+      const pending = writerStore.writeAtomically(input, approved!.schedule);
+      try {
+        await inserted;
+        await pool.query(
+          'INSERT INTO subscription_access_revocations (period_id,effective_at) VALUES ($1,CURRENT_TIMESTAMP)',
+          [periodId],
+        );
+      } finally {
+        release();
+      }
+      try {
+        await expect(pending).rejects.toMatchObject({ name: 'ReviewAccessExpiredError' });
+        expect(
+          (
+            await pool.query('SELECT * FROM card_schedules WHERE user_id=$1 AND card_id=$2', [
+              user,
+              card,
+            ])
+          ).rows,
+        ).toEqual(before);
+        expect(
+          (
+            await pool.query(
+              'SELECT count(*)::int AS n FROM review_events WHERE user_id=$1 AND client_event_id=$2',
+              [user, input.clientEventId],
+            )
+          ).rows[0].n,
+        ).toBe(0);
+      } finally {
+        await writer.end();
+      }
+    },
+  );
+
   it('uses strict database expiry and start boundaries and preserves saved schedules', async () => {
     vi.stubEnv('LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED', 'true');
     const repository = new PostgresLearnerStateRepository(pool, packAccessSql);

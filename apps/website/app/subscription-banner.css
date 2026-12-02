@@ -1,0 +1,100 @@
+.subscription-banner {
+  background: var(--primary-grad);
+  color: var(--surface);
+  border-radius: 20px;
+  padding: 20px;
+  margin-block-end: 20px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.subscription-banner-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.subscription-banner-mark {
+  font-size: 40px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.subscription-banner h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: inherit;
+}
+.subscription-banner p {
+  margin-block: 10px;
+  line-height: 1.9;
+  font-size: 0.88rem;
+}
+.subscription-banner-heading p {
+  margin-block-end: 0;
+}
+.subscription-banner-validity {
+  font-weight: 700;
+}
+.subscription-banner-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-block: 16px;
+}
+.subscription-banner button {
+  min-height: 44px;
+  padding: 12px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--text);
+  white-space: normal;
+}
+.subscription-banner button:focus-visible {
+  outline: 3px solid var(--surface);
+  outline-offset: 3px;
+}
+.subscription-banner button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.subscription-banner-offers button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.subscription-banner-offers button[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.subscription-banner-offers span {
+  font-size: 0.9rem;
+}
+.subscription-banner-confirm {
+  border-block-start: 1px solid rgba(255, 255, 255, 0.4);
+  padding-block-start: 8px;
+}
+.subscription-banner-confirm button {
+  margin-inline-end: 8px;
+  margin-block-end: 8px;
+}
+.subscription-banner-confirm button:first-of-type {
+  background: var(--text);
+  color: var(--surface);
+}
+.subscription-banner small {
+  display: block;
+  margin-block-start: 12px;
+  font-size: 0.75rem;
+  line-height: 1.8;
+}
+@media (max-width: 360px) {
+  .subscription-banner {
+    padding: 16px;
+  }
+  .subscription-banner-offers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

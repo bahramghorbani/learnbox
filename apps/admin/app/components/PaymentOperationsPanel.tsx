@@ -2,10 +2,12 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 
+import type { AdminSubscription } from '../../lib/server/postgres-admin-payments-store';
 import { CpModal } from './AdminModal';
 import { EmptyState, ErrorState, LoadingState } from './AdminStates';
 import { faDateTime } from './fa-dates';
 import { faNum } from './fa-digits';
+import { subscriptionCreditLabel } from './subscription-credit';
 import { fetchWithStepUp, readCsrfToken, stepUpRefusal } from './step-up-reauth';
 
 /**
@@ -49,6 +51,8 @@ type Configuration = {
 };
 
 type Transaction = {
+  purchaseKind?: 'pack' | 'subscription' | 'legacy';
+  subscription?: AdminSubscription | null;
   transactionId: string;
   userId: string;
   packId: string | null;
@@ -128,6 +132,10 @@ const statusBadgeTone: Record<string, string> = {
 const reviewLabels: Record<string, string> = {
   already_entitled:
     'پرداخت معتبر اضافه — دسترسی از قبل وجود داشت؛ نیازمند رسیدگی (بازپرداخت خودکار ندارد)',
+  duplicate_verified_payment:
+    'پرداخت معتبر تکراری برای همان سفارش؛ دورهٔ دوم ایجاد نشد و بازپرداخت خودکار ندارد',
+  subscription_channel_overlap:
+    'پرداخت معتبر با دورهٔ کانال دیگر همپوشانی دارد؛ نیازمند رسیدگی بدون اعطای دورهٔ اضافه',
   provider_mismatch: 'پاسخ درگاه با این تلاش پرداخت تطبیق نداشت؛ دسترسی داده نشد',
   provider_rejected: 'درگاه این تلاش را رد کرد؛ بررسی خودکار متوقف شد و دسترسی داده نشد',
 };
@@ -161,6 +169,8 @@ const orderStatusLabels: Record<string, string> = {
 };
 
 const timelineLabels: Record<string, string> = {
+  duplicate_verified_payment: 'پرداخت دوم همان سفارش؛ نیازمند رسیدگی',
+  subscription_channel_overlap: 'همپوشانی اشتراک؛ نیازمند رسیدگی',
   order_opened: 'سفارش باز شد',
   order_expired: 'سفارش منقضی شد',
   attempt_created: 'تلاش پرداخت ایجاد شد',
@@ -236,6 +246,10 @@ export function PaymentOperationsPanel() {
   const [recheckMessage, setRecheckMessage] = useState<string | undefined>();
   const [recheckBusy, setRecheckBusy] = useState(false);
   const [reconciliationEnabled, setReconciliationEnabled] = useState(false);
+  const [subscriptionMonitoring, setSubscriptionMonitoring] = useState(false);
+  const [kind, setKind] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
 
   const load = useCallback(async (): Promise<void> => {
     setPhase('loading');
@@ -244,6 +258,9 @@ export function PaymentOperationsPanel() {
     if (reviewOnly) params.set('review', '1');
     if (provider) params.set('provider', provider);
     if (channel) params.set('channel', channel);
+    if (kind) params.set('kind', kind);
+    if (from) params.set('from', new Date(from).toISOString());
+    if (to) params.set('to', new Date(Date.parse(to) + 86400000).toISOString());
     try {
       const [configResponse, transactionsResponse] = await Promise.all([
         fetch('/api/store/payment-config', { credentials: 'same-origin' }),
@@ -265,7 +282,12 @@ export function PaymentOperationsPanel() {
       const transactionsBody = (await transactionsResponse.json()) as {
         transactions?: Transaction[];
         reconciliationEnabled?: boolean;
+        subscriptionMonitoringEnabled?: boolean;
       };
+      setSubscriptionMonitoring(
+        process.env.NEXT_PUBLIC_LEARNBOX_SUBSCRIPTION_ADMIN_UI_ENABLED === 'true' &&
+          transactionsBody.subscriptionMonitoringEnabled === true,
+      );
       setConfiguration(configBody.configuration);
       setTransactions(transactionsBody.transactions ?? []);
       setReconciliationEnabled(transactionsBody.reconciliationEnabled === true);
@@ -273,7 +295,7 @@ export function PaymentOperationsPanel() {
     } catch {
       setPhase('error');
     }
-  }, [channel, provider, query, reviewOnly]);
+  }, [channel, provider, query, reviewOnly, kind, from, to]);
 
   // Reloads on mount, on each submitted search and when a structured filter changes.
   useEffect(() => {
@@ -424,6 +446,39 @@ export function PaymentOperationsPanel() {
                   </option>
                 ))}
             </select>
+            {subscriptionMonitoring && (
+              <>
+                <select
+                  aria-label="نوع خرید"
+                  className="cp-input"
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value)}
+                >
+                  <option value="">همهٔ خریدها</option>
+                  <option value="pack">خرید دائمی بسته</option>
+                  <option value="subscription">اشتراک همهٔ بسته‌ها</option>
+                  <option value="legacy">خرید قدیمی</option>
+                </select>
+                <label>
+                  از روز (میلادی، UTC)
+                  <input
+                    className="cp-input"
+                    type="date"
+                    value={from}
+                    onChange={(e) => setFrom(e.target.value)}
+                  />
+                </label>
+                <label>
+                  تا پایان روز (میلادی، UTC)
+                  <input
+                    className="cp-input"
+                    type="date"
+                    value={to}
+                    onChange={(e) => setTo(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
             <button className="btn sm" type="submit">
               جست‌وجو
             </button>
@@ -480,7 +535,12 @@ export function PaymentOperationsPanel() {
                 <div className="list-row" key={transaction.transactionId}>
                   <div className="list-grow">
                     <div className="list-title">
-                      {transaction.packDisplayName ?? transaction.packId ?? 'بستهٔ نامشخص'}
+                      {subscriptionMonitoring && transaction.purchaseKind === 'subscription'
+                        ? 'اشتراک همهٔ بسته‌ها'
+                        : (transaction.packDisplayName ?? transaction.packId ?? 'بستهٔ نامشخص')}
+                      {subscriptionMonitoring && transaction.purchaseKind === 'pack' && (
+                        <span className="badge">خرید دائمی</span>
+                      )}
                     </div>
                     <div className="list-sub">
                       <span className="keep-latin">
@@ -683,6 +743,32 @@ export function PaymentOperationsPanel() {
             </p>
           ) : null}
           <dl className="dl">
+            {subscriptionMonitoring && selected.subscription && (
+              <>
+                <dt>نوع خرید</dt>
+                <dd>اشتراک همهٔ بسته‌ها — {faNum(selected.subscription.durationDays)} روز دقیق</dd>
+                <dt>نسخهٔ قیمت خرید</dt>
+                <dd className="keep-latin">{selected.subscription.priceVersionId}</dd>
+                <dt>شروع دوره</dt>
+                <dd>{formatDateTime(selected.subscription.startsAt)}</dd>
+                <dt>پایان دورهٔ پرداخت‌شده</dt>
+                <dd>{formatDateTime(selected.subscription.expiresAt)}</dd>
+                <dt>ابطال دسترسی</dt>
+                <dd>{formatDateTime(selected.subscription.revokedAt)}</dd>
+                <dt>اعتبار باقی‌مانده هنگام خواندن سرور</dt>
+                <dd>{subscriptionCreditLabel(selected.subscription)}</dd>
+                <dt>زمان خواندن اعتبار</dt>
+                <dd>{formatDateTime(selected.subscription.checkedAt)}</dd>
+                <dt>تمدید</dt>
+                <dd>
+                  {selected.subscription.renewal === 'manual'
+                    ? 'دستی؛ برداشت خودکار ندارد'
+                    : 'چرخهٔ بومی تأیید نشده؛ نامشخص'}
+                </dd>
+                <dt>خریدار (شناسهٔ حساب)</dt>
+                <dd className="keep-latin">{selected.userId}</dd>
+              </>
+            )}
             <dt>شمارهٔ سفارش</dt>
             <dd className="keep-latin">{selected.orderCode ?? '—'}</dd>
             <dt>وضعیت سفارش</dt>

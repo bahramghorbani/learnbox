@@ -10,6 +10,7 @@ import {
   createPurchase,
   readLearnerPurchases,
   reconcilePurchases,
+  reconcileDeletedPurchaseClaims,
   refreshPurchaseForLearner,
   maxAutomaticChecks,
   verifyPurchase,
@@ -563,6 +564,77 @@ suite('commerce core v1 (real Postgres, fixture gateway)', () => {
   });
 
   describe('gap 3 — purchase evidence on account deletion (test account only)', () => {
+    it('retains unresolved pack-payment evidence when deletion wins external verification', async () => {
+      let entered!: () => void;
+      let release!: () => void;
+      const waiting = new Promise<void>((r) => {
+        entered = r;
+      });
+      const resume = new Promise<void>((r) => {
+        release = r;
+      });
+      const g = gateway(async () => {
+        entered();
+        await resume;
+        return {
+          status: 'verified',
+          referenceId: 'synthetic-deleted-pack',
+          alreadyVerified: false,
+          code: 100,
+        };
+      });
+      const order = await createPurchase(deps(g.provider), { userId: bob, packId: pack });
+      if (order.status !== 'created') throw new Error('expected created');
+      const authority = await authorityOfAttempt(order.purchaseId);
+      const verifying = verifyPurchase(
+        { pool, provider: g.provider },
+        { authority, callbackStatus: 'OK' },
+      );
+      try {
+        await waiting;
+        const deleted = await deleteAccount(pool, {
+          userId: bob,
+          subjectHash: 'c'.repeat(64),
+          actor: 'learner',
+          requestedAt: new Date(),
+          requestId: '66666666-6666-4666-8666-666666666666',
+        });
+        expect(deleted).toMatchObject({ status: 'deleted', counts: { purchasesPreserved: 1 } });
+        expect(
+          await one(
+            'SELECT status,entitlement_keys,purchased_at,provider_amount,provider_currency,environment FROM purchase_ownership_claims WHERE provider_purchase_id=$1',
+            [authority],
+          ),
+        ).toMatchObject({
+          status: 'pending',
+          entitlement_keys: [],
+          purchased_at: null,
+          provider_amount: '1500000',
+          provider_currency: 'IRR',
+          environment: 'sandbox',
+        });
+      } finally {
+        release();
+        await verifying;
+      }
+      expect(
+        await reconcileDeletedPurchaseClaims(
+          { pool, provider: g.provider },
+          { environment: 'sandbox' },
+        ),
+      ).toEqual({ checked: 1, verified: 1 });
+      expect(
+        await one(
+          'SELECT status,entitlement_keys,purchased_at FROM purchase_ownership_claims WHERE provider_purchase_id=$1',
+          [authority],
+        ),
+      ).toEqual({ status: 'verified', entitlement_keys: [], purchased_at: null });
+      expect(await one('SELECT count(*)::int AS n FROM users WHERE id=$1', [bob])).toEqual({
+        n: 0,
+      });
+      expect(await entitlements(bob)).toBe(0);
+    });
+
     it('keeps a minimal, bounded claim and removes every learner-linked commerce row', async () => {
       const g = gateway();
       const created = await createPurchase(deps(g.provider), { userId: carol, packId: pack });
@@ -586,7 +658,10 @@ suite('commerce core v1 (real Postgres, fixture gateway)', () => {
       expect(out.status).toBe('deleted');
       if (out.status === 'deleted') expect(out.counts.purchasesPreserved).toBe(1);
 
-      const claim = await one<Record<string, unknown>>(`SELECT * FROM purchase_ownership_claims`);
+      const claim = await one<Record<string, unknown>>(
+        `SELECT * FROM purchase_ownership_claims WHERE provider_purchase_id=$1`,
+        [authority],
+      );
       expect(claim).toMatchObject({
         provider: 'zarinpal',
         provider_purchase_id: authority,

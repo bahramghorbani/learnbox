@@ -5,6 +5,7 @@ import '../store-pack-cover.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Bobo } from './Bobo';
+import { SubscriptionBanner } from './SubscriptionBanner';
 import { LearnerNav, type LearnerDestination } from './LearnerNav';
 import { toPersianDigits } from '../persian-digits';
 
@@ -102,7 +103,7 @@ function formatPrice(pack: CataloguePack): string {
 /** «خریدهای من» — the learner's own payment attempts (GET /api/store/purchases). */
 type LearnerPurchase = {
   purchaseId: string;
-  packId: string;
+  packId: string | null;
   packName: string | null;
   amountTomans: number;
   status: string;
@@ -466,6 +467,7 @@ export function StoreScreen({
 
       <div className="screen-body-scroll">
         <div className="store-content">
+          <SubscriptionBanner />
           {activation.success && (
             <p className="store-banner store-banner-success" role="status">
               {activation.success}

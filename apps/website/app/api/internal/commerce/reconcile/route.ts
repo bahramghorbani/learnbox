@@ -2,7 +2,10 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 
 import { Pool } from 'pg';
 
-import { reconcilePurchases } from '../../../../../lib/store-purchase';
+import {
+  reconcilePurchases,
+  reconcileDeletedPurchaseClaims,
+} from '../../../../../lib/store-purchase';
 import { zarinpalProviderFromEnvironment } from '../../../../../lib/zarinpal-config';
 import { requireVerifiedDatabaseTls } from '../../../../../../api/dist/database/migration-runner.js';
 
@@ -45,9 +48,20 @@ export async function POST(request: Request): Promise<Response> {
     connectionTimeoutMillis: 5000,
   });
   try {
-    return Response.json(await reconcilePurchases({ pool, provider: zarinpal.provider }), {
-      headers,
+    const dependencies = { pool, provider: zarinpal.provider };
+    const live = await reconcilePurchases(dependencies);
+    // Separate opt-in keeps existing deployments/old schemas on their established live-only path.
+    if (process.env.LEARNBOX_DELETED_CLAIM_RECONCILE_ENABLED !== 'true')
+      return Response.json(live, { headers });
+    const claims = await reconcileDeletedPurchaseClaims(dependencies, {
+      environment: zarinpal.config.sandbox ? 'sandbox' : 'production',
     });
+    return Response.json(
+      { ...live, claimsChecked: claims.checked, claimsVerified: claims.verified },
+      {
+        headers,
+      },
+    );
   } finally {
     await pool.end();
   }
