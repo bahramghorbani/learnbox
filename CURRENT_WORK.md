@@ -48,6 +48,10 @@ explicitly report blocked deployments, and its GitHub deployment count is zero; 
 hosting settings remain unverified after the earlier authenticated inventory returned 403.
 No complete subscription capability is
 claimed. Admin candidate 1.8.0 and pricing/UI remain default-off and unpublished.
+CI caught a card-window test transport mismatch: the local database used verified TLS, while CI's
+disposable service is plaintext. The five 503 failures reproduced locally; a suite-scoped fixture
+correction passes all six cases on both transports without changing production TLS or runtime
+code. Replacement-head full checks and required CI remain mandatory before merge.
 No live migration, external SKU, paid test, store submission, deploy, activation, tag or public
 release is authorized by repository implementation.
 

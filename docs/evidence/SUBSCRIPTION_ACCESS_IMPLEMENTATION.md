@@ -18,6 +18,23 @@ the earlier inventory returned HTTP 403. No hosting setting, live migration, ext
 payment, production activation or deployment was changed. The older checkpoints below remain
 historical evidence, not the current gate status.
 
+## CI transport fixture correction — 2026-12-02
+
+Run `46823342420` on documentation head `64d436d29d4f616b6388f81e99e309946072126b`
+passed secrets/mobile/production-stack but failed quality: five card-window cases returned 503.
+The exact failures reproduced against a fresh plaintext PostgreSQL 17 container. A direct query
+through the unchanged production `requireVerifiedDatabaseTls` returned
+`The server does not support SSL connections`; the native local gate had used verified TLS.
+
+The correction is test-only: the card-window suite preserves its explicit `TEST_DATABASE_URL`
+transport, guarded to the exact synthetic `subscription_faces_<uuid>` database and otherwise
+identical connection parameters. Queries still execute against real PostgreSQL, auth is still
+the existing synthetic fixture, and all route/SQL/media/runtime TLS code remains unchanged.
+After correction, 6/6 cases pass with the plaintext CI-style service and 6/6 with native
+verify-full TLS. Without the test URL the six cases skip cleanly; that is skip-safety, not
+database coverage. The separate production TLS-policy/migration-runner suite passes 4/4.
+The complete replacement-head gates and required CI must pass before merge.
+
 ## Baseline and authority
 
 - Pricing PR #608 merged at `1fd1fc90a6099d0287909004c7b6d6292c98f685`; reviewed head

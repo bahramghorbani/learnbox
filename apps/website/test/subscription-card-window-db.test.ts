@@ -8,6 +8,23 @@ import { guardForcedTeardown } from './support/forced-teardown-guard';
 vi.mock('../lib/learner-auth', () => ({
   authenticateLearner: async () => ({ subject: '44444444-4444-4444-8444-444444444444' }),
 }));
+// CI's disposable Postgres service is plaintext; local fixtures may use verify-full TLS.
+// Preserve the explicitly supplied test transport, only for this suite's scoped database.
+// Production's TLS policy remains unchanged and is covered by migration-runner.test.ts.
+vi.mock('../../api/dist/database/migration-runner.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  requireVerifiedDatabaseTls: (value: string) => {
+    const fixture = new URL(process.env.TEST_DATABASE_URL!);
+    const candidate = new URL(value);
+    fixture.pathname = candidate.pathname;
+    if (
+      !/^\/subscription_faces_[0-9a-f]{32}$/.test(candidate.pathname) ||
+      fixture.href !== candidate.href
+    )
+      throw new Error('Unexpected subscription test database');
+    return value;
+  },
+}));
 const url = process.env.TEST_DATABASE_URL;
 const suite = url ? describe : describe.skip;
 const database = `subscription_faces_${randomUUID().replaceAll('-', '')}`;
