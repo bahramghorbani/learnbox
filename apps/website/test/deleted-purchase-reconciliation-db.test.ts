@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reconcileDeletedPurchaseClaims, maxAutomaticChecks } from '../lib/store-purchase';
 import type { ZarinpalProvider } from '../lib/zarinpal';
@@ -15,12 +15,17 @@ suite('deleted-purchase evidence reconciliation (isolated PostgreSQL, injected p
   const price = randomUUID();
   let root: Pool;
   let pool: Pool;
+  const openClients = new Set<PoolClient>();
   beforeAll(async () => {
     root = new Pool({ connectionString: databaseUrl });
     await root.query(`CREATE DATABASE "${name}"`);
     const scoped = new URL(databaseUrl!);
     scoped.pathname = `/${name}`;
     pool = new Pool({ connectionString: scoped.toString(), max: 4 });
+    pool.on('connect', (client) => {
+      openClients.add(client);
+      client.once('end', () => openClients.delete(client));
+    });
     const dir = path.resolve(process.cwd(), '../../database/migrations');
     for (const file of (await readdir(dir)).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort())
       await pool.query(await readFile(path.join(dir, file), 'utf8'));
@@ -33,7 +38,13 @@ suite('deleted-purchase evidence reconciliation (isolated PostgreSQL, injected p
     await pool.query('DELETE FROM purchase_ownership_claims');
   });
   afterAll(async () => {
+    // Await actual disconnect before forced DROP; pool.end() alone can resolve too early.
+    const disconnected = Promise.all(
+      [...openClients].map((client) => new Promise<void>((resolve) => client.once('end', resolve))),
+    );
     await pool?.end();
+    await disconnected;
+    expect(openClients.size).toBe(0);
     if (root) {
       await root.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
       await root.end();
