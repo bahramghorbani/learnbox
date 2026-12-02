@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PostgresSubscriptionPricesStore } from '../lib/server/postgres-subscription-prices-store';
@@ -16,6 +16,7 @@ const outsider = randomUUID();
 const directory = join(__dirname, '../../../database/migrations');
 let root: Pool;
 let pool: Pool;
+const openClients = new Set<PoolClient>();
 let store: PostgresSubscriptionPricesStore;
 const input = (days: 180 | 365, amount: number, revision = 0) => ({
   durationDays: days,
@@ -33,6 +34,10 @@ suite('subscription pricing — actual migrated PostgreSQL', () => {
     const scoped = new URL(url!);
     scoped.pathname = `/${dbName}`;
     pool = new Pool({ connectionString: scoped.toString(), max: 6 });
+    pool.on('connect', (client) => {
+      openClients.add(client);
+      client.once('end', () => openClients.delete(client));
+    });
     for (const file of readdirSync(directory)
       .filter((f) => /^\d{4}_.+\.sql$/.test(f))
       .sort()) {
@@ -50,7 +55,15 @@ suite('subscription pricing — actual migrated PostgreSQL', () => {
   }, 120_000);
 
   afterAll(async () => {
+    // pg-pool can finish end() before idle clients emit end. A forced DROP in that
+    // window terminates a still-closing client with 57P01 (observed in CI).
+    // Wait for real disconnects; do not ignore pool errors or relax the assertions.
+    const disconnected = Promise.all(
+      [...openClients].map((client) => new Promise<void>((resolve) => client.once('end', resolve))),
+    );
     await pool?.end();
+    await disconnected;
+    expect(openClients.size).toBe(0);
     await root?.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
     await root?.end();
   });
