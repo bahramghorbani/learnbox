@@ -176,8 +176,17 @@ export class PostgresReviewEventStore implements ReviewEventStore {
       await this.verifyBinaryReviewSchema();
     }
     const client = await this.pool.connect();
+    let inTransaction = false;
+    let discard: Error | undefined;
     try {
-      await client.query(this.packAccess ? 'BEGIN ISOLATION LEVEL READ COMMITTED' : 'BEGIN');
+      try {
+        await client.query(this.packAccess ? 'BEGIN ISOLATION LEVEL READ COMMITTED' : 'BEGIN');
+      } catch (error) {
+        // A timeout may leave BEGIN active server-side; never reuse an uncertain connection.
+        discard = new Error('Review transaction could not be started safely', { cause: error });
+        throw discard;
+      }
+      inTransaction = true;
       // The `response` column exists only after migration 0023; `duration_ms` only after 0048. Each is
       // named in the statement ONLY when the caller actually set it, so with every optional field unset
       // this is exactly the v1.2.1 statement and runs unchanged on a database that predates them.
@@ -207,7 +216,14 @@ export class PostgresReviewEventStore implements ReviewEventStore {
       );
 
       if (claimed.rows.length === 0) {
-        await client.query('ROLLBACK');
+        try {
+          await client.query('ROLLBACK');
+        } catch (error) {
+          discard = new Error('Review transaction rollback failed', { cause: error });
+          inTransaction = false;
+          throw discard;
+        }
+        inTransaction = false;
         const existing = await this.findLearnerEvent(client, input.userId, input.clientEventId);
         if (!existing) throw new Error('Idempotent review event was not available after conflict.');
         if (!payloadMatches(existing.event, input)) {
@@ -271,10 +287,20 @@ export class PostgresReviewEventStore implements ReviewEventStore {
         reconciliationCursor: eventCursor,
       };
     } catch (error) {
-      await client.query('ROLLBACK');
+      if (inTransaction) {
+        try {
+          await client.query('ROLLBACK');
+        } catch (rollbackError) {
+          discard = new AggregateError(
+            [error, rollbackError],
+            'Review transaction rollback failed',
+          );
+          throw discard;
+        }
+      }
       throw error;
     } finally {
-      client.release();
+      client.release(discard);
     }
   }
 

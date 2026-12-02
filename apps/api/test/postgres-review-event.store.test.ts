@@ -1,6 +1,6 @@
 import { recordReviewEvent, type CardSchedule } from '@learnbox/learning-engine';
 import type { Pool } from 'pg';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { PostgresReviewEventStore } from '../src/reviews/postgres-review-event.store.js';
 
@@ -318,6 +318,47 @@ describe('PostgresReviewEventStore learner-scoped idempotency', () => {
     expect(result.reconciliationCursor).toBe('0');
     expect(updateCalls()).toBe(0);
     expect(scopedLookupSql()).toMatch(/COALESCE\(e\.reconciliation_cursor, 0\) AS cursor/i);
+  });
+
+  it('discards a client when BEGIN has an ambiguous failure', async () => {
+    const beginFailure = new Error('synthetic begin timeout');
+    const release = vi.fn();
+    const query = vi.fn().mockRejectedValue(beginFailure);
+    const pool = { connect: async () => ({ query, release }) } as unknown as Pool;
+    await expect(
+      new PostgresReviewEventStore(pool).writeAtomically(input, currentSchedule),
+    ).rejects.toMatchObject({
+      message: 'Review transaction could not be started safely',
+      cause: beginFailure,
+    });
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ cause: beginFailure }),
+    );
+  });
+
+  it('discards the client and preserves both failures if rollback fails', async () => {
+    const original = new Error('synthetic write failure');
+    const rollback = new Error('synthetic rollback failure');
+    const release = vi.fn();
+    const client = {
+      query: async (sql: string) => {
+        if (sql.startsWith('INSERT INTO review_events')) throw original;
+        if (sql === 'ROLLBACK') throw rollback;
+        return { rows: [] };
+      },
+      release,
+    };
+    const pool = { connect: async () => client } as unknown as Pool;
+    let failure: unknown;
+    try {
+      await new PostgresReviewEventStore(pool).writeAtomically(input, currentSchedule);
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect((failure as AggregateError).errors).toEqual([original, rollback]);
+    expect(release).toHaveBeenCalledWith(expect.any(Error));
   });
 
   it('never advances the cursor when the schedule update misses', async () => {
