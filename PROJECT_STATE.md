@@ -1,6 +1,21 @@
 # LearnBox stable project state
 
-**Last reviewed:** 2026-12-02 (subscription access-core repository merge; no Production change)
+**Last reviewed:** 2026-12-02 (subscription commerce repository merge; no Production change)
+
+## All-pack subscription commerce — merged, dormant
+
+PR #611 merged at `6777db149d2ddcfebb0cb329fc6d71b311a55071`; its tree equals the reviewed head
+`960ebe87bfc14d397a8d8cbb40da14a9d5a69f68`. Required `quality`, `secrets`, `mobile` and
+`production-stack` checks passed in run `46940519221`; GitHub reported zero deployments for the
+merge SHA. The repository implements immutable 180/365-day price snapshots, atomic replay-safe
+fulfillment, expiry/revocation, Store banner/receipt, Admin monitoring and evidence-only
+reconciliation for claims preserved at account deletion. Reconciliation never recreates an account,
+order, entitlement or access period.
+
+All HTTP subscription offers and purchases remain hard-interlocked off under ADR 0019. No live
+migration, provider/SKU mutation, paid test, deployment, tag or release occurred. Trusted-channel
+proof for shipped native clients and provider lifecycle evidence for Bazaar/Sibapp remain pre-sale
+blockers; this merge does not authorize sales.
 
 ## Subscription access-core — merged, not deployed
 

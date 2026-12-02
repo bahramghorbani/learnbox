@@ -1,7 +1,7 @@
 # LearnBox product status
 
 **Document role:** canonical, human-readable product and delivery status.
-**Last reviewed:** 2026-11-04 (public dictionary plan; LearnBox League delta; commerce delta 2026-10-31; broader historical inventory is retained below).
+**Last reviewed:** 2026-12-02 (all-pack subscription commerce merge; broader historical inventory is retained below).
 **Status vocabulary:**
 
 - **Implemented:** code or documented foundation exists.
@@ -12,28 +12,28 @@
 - **Planned:** approved direction, not implemented as a release feature.
 - **Out of scope:** not part of the current product release.
 
-## All-pack subscription commerce — 2026-12-02 (branch checkpoint, dormant)
+## All-pack subscription commerce — 2026-12-02 (merged, dormant)
 
-- Branch `feature/subscription-commerce-core` adds migration 0075, immutable order/payment
+- PR #611 merged at `6777db149d2ddcfebb0cb329fc6d71b311a55071` with migration 0075, immutable order/payment
   snapshots, exact-term atomic settlement, replay/overlap review, learner-owned receipt/history,
   Store banner and subscription details/filters in the existing Admin payment workspace.
-- Focused synthetic PostgreSQL commerce/privacy tests pass (66); HTTP/banner/channel tests pass
-  (30); Admin route/credit tests pass (38). Full candidate gates and independent review
-  remain separate checkpoint requirements. These are repository test results, not provider/deployed E2E approval.
+- Focused synthetic PostgreSQL commerce/privacy, HTTP/banner/channel and Admin route/credit tests,
+  final local gates, independent reviews and the four required exact-head CI checks passed. These
+  are repository test results, not provider/deployed E2E approval.
 - Scheduled Admin renewal is labelled not yet started, not zero remaining credit. Invalid calendar
   dates and non-exact monitor flags are covered. Deletion retains unresolved pack/subscription
   evidence without access rights. The current candidate adds migration 0076 and separately
   default-off, evidence-only retained-claim reconciliation through the existing machine worker;
   Admin/learners still cannot inspect claims and no account/access/refund is reconstructed.
-  Restricted-role, deterministic deletion-race, worker-auth and final full-head validation must
-  accompany this extension before it is treated as verified; nothing is activated by these notes.
+  Restricted-role, deterministic deletion-race and worker-auth coverage passed; nothing is
+  activated by these notes.
 - **No HTTP subscription sales are available**, even if flags are true. The hard server release
   interlock and offer suppression contain unsupported native direct checkout; client bridge/UA
   detection is not trusted authorization. [ADR 0019](architecture/ADR/0019-subscription-checkout-release-interlock.md)
   records the unimplemented trusted-channel prerequisite. Permanent-pack purchases and existing
   access are not disabled by this interlock.
-- **Pre-sale blockers:** trusted web/native channel boundary, retained-claim reconciliation,
-  provider-confirmed Bazaar/Sibapp exact-term/renewal/restore/refund semantics and independent
+- **Pre-sale blockers:** trusted web/native channel boundary and provider-confirmed
+  Bazaar/Sibapp exact-term/renewal/restore/refund semantics, plus independent
   owner approvals for live migrations, paid tests, SKUs, deployment and activation. No live action,
   tag or release occurred. Overall subscription capability remains **partial, not ready to sell**.
 

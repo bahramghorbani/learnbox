@@ -4,59 +4,10 @@
 
 ## Active work
 
-**All-pack subscriptions — commerce implementation in progress (2026-12-02).**
-Pricing PR #608 and access-core [PR #609](https://github.com/bahramghorbani/learnbox/pull/609)
-are merged; stable facts are in `PROJECT_STATE.md` and the
-[checkpoint evidence](docs/evidence/SUBSCRIPTION_ACCESS_IMPLEMENTATION.md).
-The [approved plan](docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md) still governs remaining work:
-atomic paid fulfillment, checkout and Store subscription banner, subscriber monitoring,
-Bazaar/Sibapp renewal/restore and native compatibility. None is claimed complete.
-Existing permanent purchases, progress, frozen sessions and queued answers must remain intact.
-No live migration, external SKU, paid test, store submission, deploy, activation, tag or public
-release is authorized by repository implementation. Learner 1.9.0 and Admin 1.8.0 remain candidates.
-Owner authorized continuing the remaining process to completion on 2026-12-02. Active branch
-`feature/subscription-commerce-core` starts from checkpoint merge
-`b25277ba27eb58be80d0f4a34e90bf90e0909f0e`. Parent owns mutations; a read-only native-provider
-contract audit runs separately. First scope: additive order/attempt subjects and immutable
-subscription snapshots, atomic verified-payment fulfillment, replay/race/rollback/privacy safety,
-and the complete legacy purchase regression. No new capability is claimed yet. Repository tests
-use disposable synthetic Postgres and fixture providers, never real transactions. Follow-on
-checkout/banner/Admin/native work stays on the approved plan, with external and live gates intact.
-
-Checkpoint update: immutable subscription order/attempt snapshots, atomic fulfillment, web checkout
-protocol, top-of-Store banner and existing Admin payment monitoring are implemented on this branch.
-Focused synthetic PostgreSQL commerce/privacy regressions pass (66 tests); HTTP/banner/interlock
-regressions pass (30 tests), and Admin routes/credit presentation pass (38 tests). Draft
-[PR #611](https://github.com/bahramghorbani/learnbox/pull/611) is pushed at
-`d4f4c32041a58b43baf2c16a061af28ac6fbe0c6`; its four required CI contexts passed in run
-`46879152835`. Full local check/build/migrations and bounded independent follow-ups passed on tree
-`1b187caf79e8ccef363f20d055722c1d2dc519a5`; no merge or sales readiness is claimed here.
-The CI pricing-fixture teardown error was corrected by awaiting actual client disconnects before
-forced database drop, without swallowing errors or relaxing assertions/timeouts.
-A separate local parallel cleanup timeout was reproduced on a disposable disk-backed PostgreSQL
-fixture; sampled DROP DATABASE statements waited on CheckpointStart/CheckpointDone. Repeating the
-ordinary parallel `pnpm test` with only the disposable data directory on bounded tmpfs passed
-(98.7 seconds; API 188, Admin 1311, Website 1597 tests passed; the existing skips remain skips).
-The failed disk-backed run remains recorded, and this is not a Production storage or hardware fix.
-Owner reaffirmed autonomous technical execution: trusted channel design and retained-claim recovery
-are engineering work to complete, not decisions to send back to the owner. Repository work
-continues; paid/provider operations, live migrations, deployments and activation stay separately gated.
-Deletion during external verification was reproduced for both subscriptions and permanent packs;
-minimal unresolved evidence now survives with no entitlement keys or purchase timestamp.
-Retained-claim provider reconciliation is implemented in the current candidate behind the separate
-exact-true/default-off `LEARNBOX_DELETED_CLAIM_RECONCILE_ENABLED` gate and migration 0076.
-It records evidence only, with environment/money validation, bounded retries, per-claim locks and
-no account/access restoration; it preserves the existing no-claims Admin/learner privacy boundary.
-The focused first pass (45 tests, Website typecheck and 76-migration validator) passed before the
-additional restricted-role/deletion-race checks; full final-head validation is still required.
-Learner receipt/history now includes its own
-subscription attempts without manufacturing permanent-pack ownership.
-All HTTP subscription sales/offers are unconditionally interlocked off, even with sales flags true:
-[ADR 0019](docs/architecture/ADR/0019-subscription-checkout-release-interlock.md).
-This contains native direct-POST leakage without pretending that User-Agent or the client bridge
-is a trusted channel. Web/native channel architecture, retained-claim operational recovery and
-Bazaar/Sibapp lifecycle proof remain pre-sale blockers. Current APIs and synthetic component QA are
-not deployed/authenticated E2E or paid-provider evidence. No live system was changed.
+**All-pack subscriptions — repository implementation merged, pre-sale work remains.** Stable facts
+are in `PROJECT_STATE.md`; trusted-channel and native provider lifecycle evidence remain external
+pre-sale blockers. No live migration, SKU change, paid test, deploy, activation, tag or public
+release is authorized by the repository merge.
 
 **Admin phone sign-in visibility fix — IN REVIEW.** Production still has the OTP server route and
 SMS configuration enabled, but the running Admin artifact was built without
