@@ -6,7 +6,15 @@ Use this brief after `AGENTS.md` and `AI_BOOTSTRAP.md`. The canonical product st
 
 **Current approved Bazaar work:** [`CAFE_BAZAAR_MULTICHANNEL_COMMERCE_ROADMAP.md`](../planning/CAFE_BAZAAR_MULTICHANNEL_COMMERCE_ROADMAP.md) owns the provider/channel architecture, Admin reporting scope, compatibility rules and Bazaar release gates. It authorizes roadmap/implementation planning only; it does **not** authorize SKU activation, APK upload, a production flag or a real transaction.
 
-## State of the system (reviewed 2026-10-16)
+## Current subscription state (reviewed 2026-12-02)
+
+All-pack subscription repository work is merged: immutable Admin-managed 180-day and 365-day pricing, access periods, settlement safeguards, receipts, monitoring, and evidence-only account-deletion reconciliation. The current capability truth is owned by [`PROJECT_STATE.md`](../../PROJECT_STATE.md) and [`docs/PRODUCT_STATUS.md`](../PRODUCT_STATUS.md).
+
+Subscriptions are deliberately dormant and **not sellable**. HTTP offers and purchases remain hard-blocked by the checkout interlock. A trusted checkout boundary across web and already-distributed native shells, plus verified Café Bazaar and Sibapp lifecycle behaviour for the exact terms, remain pre-sale engineering work. No live migration, deployment, SKU/catalog mutation, paid transaction, activation, tag, or store submission is implied by merged code.
+
+For current platform and publication facts, use [`VERSIONING.md`](../release/VERSIONING.md) and [`STORE_SUBMISSIONS.md`](../release/STORE_SUBMISSIONS.md). This brief does not authorize production, provider, or release actions.
+
+## Historical snapshot (reviewed 2026-10-16; superseded as current status)
 
 **Start here for current Production and content work:** [`ADMIN_PRODUCTION_STATUS.md`](./ADMIN_PRODUCTION_STATUS.md) — running release, rollback, capabilities, the Admin workflow from title to publication, and collaboration rules. Product rules for new packs: [`PDR-010`](../product-decisions/PDR-010-ARTICLE-AWARE-AUDIO-AND-MEDIA-STANDARDS.md#owner-pack-content-decisions-2026-10-16).
 

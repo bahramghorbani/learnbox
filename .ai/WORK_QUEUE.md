@@ -5,21 +5,13 @@ start. Historical tasks remain for traceability and must not be duplicated.
 
 ## Active work registry
 
-### All-pack subscriptions — owner-authorized grouped implementation (2026-12-01)
+### All-pack subscriptions — current pre-sale state (reviewed 2026-12-02)
 
-- Executor: parent supervisor; independent reviewers are read-only.
-- Branch: `feature/subscription-commerce-core`; base merged checkpoint `b25277ba27eb58be80d0f4a34e90bf90e0909f0e` (PR #610). Pricing/access implementation branches are accepted history, not active work.
-- Scope and acceptance: [approved plan](../docs/planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md).
-- First boundary: immutable Admin prices, protected API/UI and actual PostgreSQL safety tests.
-- Follow-up boundaries: independent temporary access and atomic fulfillment; web checkout and
-  learner banner/Admin monitoring; Bazaar/Sibapp lifecycle and native compatibility.
-- Preserve permanent pack rights, progress, existing checkout and all default-off activation gates.
-- Prohibited without separate owner approval: live migration, external catalog changes, real
-  payment, store submission, Production deployment/activation, tag and public release.
-- Accepted access-core: PR #609 merged at `78406a22a0b457a8669a57b24a856f39b5bfdecd`, with tree equality to tested head `9aaf1576399810711da1062f2ecf6a78d69d380a`, all four exact-head required checks green and full local check/build/74 migrations passing. Test-only transport parity was verified against plaintext and verify-full PostgreSQL. Independent runtime review and mounted/browser expiry/renewal/denial evidence remain linked in `docs/evidence/SUBSCRIPTION_ACCESS_IMPLEMENTATION.md`.
-- Status: pricing and access-core accepted/merged, not deployed or activated. Following owner login, authenticated GET-only Vercel inspection verified both projects paused/Git deployments disabled; merge events were BLOCKED and GitHub deployment count zero. On 2026-12-02 the owner authorized continuing to completion. Atomic paid fulfillment is now the active slice; checkout/banner/monitoring/native lifecycle remain pending. A read-only native-contract audit runs separately; parent remains the sole mutator. The branch now contains dormant commerce/checkout/banner/Admin implementation with targeted test evidence; full candidate gates/review are additional requirements before merge. A real-channel release interlock denies all HTTP subscription sales/offers even with flags true (ADR 0019); no trusted native/web channel is claimed. Both subscription and pack deletion-during-verification evidence-loss regressions are reproduced and covered. Operational reconciliation of retained claims and verified native contracts remain pre-sale blockers. Nothing is deployed, activated or released.
-- Continuation checkpoint: Draft PR #611 at `d4f4c32041a58b43baf2c16a061af28ac6fbe0c6` passed all four required checks (run `46879152835`). A separate disk-backed local parallel cleanup timeout was reproduced and tied to observed PostgreSQL checkpoint waits; ordinary-parallel tests passed with only a bounded disposable tmpfs fixture. Current uncommitted continuation adds 0076 and an independently default-off machine retained-claim reconciliation path, preserving no-claims Admin/learner visibility and no identity/access resurrection. First focused pass: 45 tests/typecheck/validator green; added role/race coverage and full final-head review/gates remain required. Owner reaffirmed autonomous engineering decisions: do not stop for technical design or fixture questions; actual live/paid/provider gates remain separate.
-- Risk-based model selection remains delegated. All mutation remains with parent; live/external/payment/release gates are unchanged.
+- Merged repository capability: pricing #608, access #609, commerce #611, and checkout-fixture teardown correction #613. The canonical current state is `PROJECT_STATE.md` and `docs/PRODUCT_STATUS.md`.
+- Scope retained: exact 180-day and 365-day all-pack periods; immutable Admin-managed price versions; server-authoritative access; expiry/revocation; Store banner, receipts/history, Admin operations, and evidence-only retained-claim reconciliation. Permanent single-pack purchases remain independent.
+- Safety decisions retained: 180 days is exactly `15,552,000` seconds and 365 days exactly `31,536,000` seconds. Approved initial Admin-entered prices are 550,000 and 995,000 tomans. A price change never changes an existing order or period. Myket subscription sales and advertising remain out of scope.
+- Status: merged capability is dormant and not sellable. Subscription HTTP offers and purchases are hard-interlocked off. No live migration, provider call, SKU/catalog mutation, paid transaction, deploy, activation, tag, release, or store submission occurred.
+- Remaining engineering: prove a trusted checkout boundary across web and already-distributed Android/iOS shells, then verify Café Bazaar/Sibapp lifecycle behaviour for the exact terms before a sale activation plan exists. Green repository CI is not authorization to deploy or enable payments.
 
 ### Current release execution
 
