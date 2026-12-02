@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { PostgresContentLifecycleStore } from '../../admin/lib/server/postgres-content-lifecycle-store';
+import { deleteAccount } from '../lib/account-deletion-store';
 import { guardForcedTeardown } from './support/forced-teardown-guard';
 
 /**
@@ -169,6 +171,108 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
       );
       expect(r[0]?.rolsuper).toBe(false);
     }
+  });
+
+  it('restricted Admin gets a truthful withdrawal conflict without seeing subscriber rows', async () => {
+    const period = randomUUID();
+    await admin.query(
+      `INSERT INTO subscription_access_periods (id,user_id,duration_days,starts_at,expires_at)
+      VALUES ($1,$2,180,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP + interval '4320 hours')`,
+      [period, ids.learner],
+    );
+    try {
+      await expectDenied(adminRole, 'SELECT * FROM subscription_access_periods');
+      for (const role of [app, adminRole]) {
+        expect(
+          (
+            await role.query(
+              "SELECT has_function_privilege(current_user, 'public.guard_subscription_catalog_availability()', 'EXECUTE') AS allowed",
+            )
+          ).rows[0].allowed,
+        ).toBe(false);
+        await expectDenied(role, 'SELECT public.guard_subscription_catalog_availability()');
+      }
+      const store = new PostgresContentLifecycleStore(adminRole);
+      await expect(
+        store.archivePack({ packId: PACK, actorUserId: ids.admin, idempotencyKey: randomUUID() }),
+      ).resolves.toEqual({ status: 'active_subscriptions' });
+      expect((await admin.query('SELECT status FROM packs WHERE id=$1', [PACK])).rows).toEqual([
+        { status: 'published' },
+      ]);
+    } finally {
+      await admin.query('DELETE FROM subscription_access_periods WHERE id=$1', [period]);
+    }
+  });
+
+  it('subscription tables grant app reads/privacy deletion but never allow paid-right or lifecycle writes', async () => {
+    const learner = randomUUID();
+    const period = randomUUID();
+    await admin.query("INSERT INTO users (id,phone_e164) VALUES ($1,'+490000000044')", [learner]);
+    await admin.query(
+      `INSERT INTO subscription_access_periods (id,user_id,duration_days,starts_at,expires_at)
+      VALUES ($1,$2,180,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP + interval '4320 hours')`,
+      [period, learner],
+    );
+    await admin.query(
+      'INSERT INTO subscription_access_revocations (period_id,effective_at) VALUES ($1,CURRENT_TIMESTAMP)',
+      [period],
+    );
+    expect(
+      (await app.query('SELECT id FROM subscription_access_periods WHERE id=$1', [period])).rows,
+    ).toHaveLength(1);
+    expect(
+      (
+        await app.query(
+          'SELECT period_id FROM subscription_access_revocations WHERE period_id=$1',
+          [period],
+        )
+      ).rows,
+    ).toHaveLength(1);
+    for (const table of ['subscription_access_periods', 'subscription_access_revocations']) {
+      await expectDenied(app, `INSERT INTO ${table} SELECT * FROM ${table} WHERE false`);
+      await expectDenied(app, `UPDATE ${table} SET created_at=created_at WHERE false`);
+      await expectDenied(adminRole, `SELECT 1 FROM ${table}`);
+      await expectDenied(adminRole, `DELETE FROM ${table} WHERE false`);
+      expect(
+        (await migrator.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n,
+      ).toBeGreaterThanOrEqual(1);
+    }
+    await expectDenied(app, 'DELETE FROM subscription_access_revocations WHERE false');
+    await admin.query(
+      `INSERT INTO support_tickets (user_id,request_id,subject,message)
+      VALUES ($1,$3,'Synthetic privacy test','Delete this account ticket'),
+             ($2,$4,'Synthetic retained ticket','Keep this unrelated ticket')`,
+      [learner, ids.learner, randomUUID(), randomUUID()],
+    );
+    await expectDenied(app, 'DELETE FROM support_tickets WHERE false');
+    await expectDenied(adminRole, 'SELECT public.delete_account_support_tickets($1)', [learner]);
+    const result = await deleteAccount(app, {
+      userId: learner,
+      subjectHash: 'synthetic-role-subscription-delete',
+      actor: 'learner',
+      requestedAt: new Date(),
+      requestId: randomUUID(),
+    });
+    expect(result.status).toBe('deleted');
+    expect(
+      (await admin.query('SELECT id FROM support_tickets WHERE user_id=$1', [learner])).rows,
+    ).toEqual([]);
+    expect(
+      (await admin.query('SELECT id FROM support_tickets WHERE user_id=$1', [ids.learner])).rows,
+    ).toHaveLength(1);
+    await admin.query('DELETE FROM support_tickets WHERE user_id=$1', [ids.learner]);
+    expect((await admin.query('SELECT id FROM users WHERE id=$1', [learner])).rows).toEqual([]);
+    expect(
+      (await admin.query('SELECT id FROM subscription_access_periods WHERE id=$1', [period])).rows,
+    ).toEqual([]);
+    expect(
+      (
+        await admin.query(
+          'SELECT period_id FROM subscription_access_revocations WHERE period_id=$1',
+          [period],
+        )
+      ).rows,
+    ).toEqual([]);
   });
 
   describe('learner runtime (learnbox_app)', () => {
@@ -658,6 +762,13 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
 
       const dsn = new URL(roleUrl('learnbox_migrator'));
       const args = ['run', '--rm', '-i'];
+      // A host-side TLS root path is not automatically visible inside the dump container.
+      // Mount only this public CA certificate; retain verify-full and all existing assertions.
+      const rootCert = dsn.searchParams.get('sslrootcert');
+      if (rootCert && rootCert !== 'system') {
+        args.push('--mount', `type=bind,source=${rootCert},target=/run/test-db-ca.crt,readonly`);
+        dsn.searchParams.set('sslrootcert', '/run/test-db-ca.crt');
+      }
       if (process.platform === 'linux') {
         args.push('--network', 'host');
       } else if (dsn.hostname === 'localhost' || dsn.hostname === '127.0.0.1') {

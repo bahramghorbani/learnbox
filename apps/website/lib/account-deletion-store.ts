@@ -55,6 +55,13 @@ function assertDeletableTable(table: string): void {
 
 async function deleteRows(client: PoolClient, table: string, userId: string): Promise<number> {
   assertDeletableTable(table);
+  if (table === 'support_tickets') {
+    const result = await client.query<{ deleted: number }>(
+      'SELECT public.delete_account_support_tickets($1::uuid) AS deleted',
+      [userId],
+    );
+    return result.rows[0].deleted;
+  }
   const result = await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
   return result.rowCount ?? 0;
 }

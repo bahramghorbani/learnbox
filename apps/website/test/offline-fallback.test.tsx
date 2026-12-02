@@ -31,7 +31,7 @@ describe('static offline fallback', () => {
 describe('service worker cache version', () => {
   it('ships one bumped cache version literal and the unchanged prefix and fallback url', () => {
     expect([...serviceWorker.matchAll(/CACHE_PREFIX\}v(\d+)/g)].map((match) => match[1])).toEqual([
-      '10',
+      '11',
     ]);
     expect(serviceWorker).toContain("const CACHE_PREFIX = 'learnbox-public-shell-'");
     expect(serviceWorker).toContain("const OFFLINE_URL = '/offline.html'");
@@ -41,7 +41,7 @@ describe('service worker cache version', () => {
     expect(serviceWorker).toContain("'/images/bobo/celebrate-v2.png'");
   });
 
-  it('keeps the caching strategy and credential boundaries unchanged', () => {
+  it('keeps public-shell caching and enforces credential boundaries on reads and writes', () => {
     expect(serviceWorker).toContain('self.skipWaiting()');
     expect(serviceWorker).toContain('self.clients.claim()');
     expect(serviceWorker).toContain('name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME');
@@ -50,8 +50,10 @@ describe('service worker cache version', () => {
     expect(serviceWorker).toContain("!event.request.headers.has('Authorization')");
     expect(serviceWorker).toContain("requestUrl.pathname.startsWith('/_next/static/')");
     expect(serviceWorker).toContain('cache.put(event.request, response.clone())');
-    expect(serviceWorker).toContain('caches.match(event.request)');
-    expect(serviceWorker).toContain('caches.match(OFFLINE_URL)');
+    expect(serviceWorker).toContain('if (!isPublicShellRequest) return');
+    expect(serviceWorker).toContain('cache.match(event.request)');
+    expect(serviceWorker).toContain('cache.match(OFFLINE_URL)');
+    expect(serviceWorker).not.toContain('caches.match(');
     expect(serviceWorker).not.toContain('localStorage');
     expect(serviceWorker).toContain(
       [

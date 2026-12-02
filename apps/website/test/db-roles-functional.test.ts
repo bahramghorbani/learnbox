@@ -171,6 +171,28 @@ suite('LB-B30 real store code under least-privilege roles', () => {
   });
 
   it('learnbox_app: account deletion end to end as the app role', async () => {
+    const periodId = randomUUID();
+    await owner.query(
+      `INSERT INTO subscription_access_periods (id,user_id,duration_days,starts_at,expires_at)
+      VALUES ($1,$2,180,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP + interval '4320 hours')`,
+      [periodId, learner],
+    );
+    await owner.query(
+      'INSERT INTO subscription_access_revocations (period_id,effective_at) VALUES ($1,CURRENT_TIMESTAMP)',
+      [periodId],
+    );
+    expect(
+      (await app.query('SELECT id FROM subscription_access_periods WHERE id=$1', [periodId])).rows,
+    ).toHaveLength(1);
+    await expectDenied(
+      app.query('INSERT INTO subscription_access_periods (id) SELECT NULL WHERE false'),
+    );
+    await expectDenied(
+      app.query('UPDATE subscription_access_periods SET starts_at=starts_at WHERE false'),
+    );
+    await expectDenied(
+      app.query('INSERT INTO subscription_access_revocations (period_id) SELECT NULL WHERE false'),
+    );
     const result = await deleteAccount(app, {
       userId: learner,
       subjectHash: `h-${learner}`,
@@ -179,6 +201,18 @@ suite('LB-B30 real store code under least-privilege roles', () => {
       requestId: randomUUID(),
     });
     expect(result.status).toBe('deleted');
+    expect(
+      (await owner.query('SELECT id FROM subscription_access_periods WHERE id=$1', [periodId]))
+        .rows,
+    ).toEqual([]);
+    expect(
+      (
+        await owner.query(
+          'SELECT period_id FROM subscription_access_revocations WHERE period_id=$1',
+          [periodId],
+        )
+      ).rows,
+    ).toEqual([]);
     expect(
       (await owner.query('SELECT count(*)::int n FROM users WHERE id = $1', [learner])).rows[0].n,
     ).toBe(0);

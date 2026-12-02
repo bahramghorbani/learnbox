@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  readTemporaryContentWindow,
+  temporaryContentRemainingMs,
+  type TemporaryContentWindow,
+} from '../lib/temporary-content-access';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { evaluatePersonalWordLimit } from '@learnbox/billing-core';
 import {
@@ -181,6 +187,11 @@ export function LearnerHome({
   const [serverSyncState, setServerSyncState] = useState<LearnerSyncState>('local-only');
   const [serverLastSyncedAt, setServerLastSyncedAt] = useState<string | null>(null);
   const [serverFaces, setServerFaces] = useState<StartSliceItem[]>([]);
+  const temporaryWindowRef = useRef<TemporaryContentWindow | null>(null);
+  const blockedContentIdsRef = useRef(new Set<string>());
+  const [temporaryAccessPaused, setTemporaryAccessPaused] = useState(false);
+  const [temporaryAccessVersion, setTemporaryAccessVersion] = useState(0);
+  const serverStateReadGenerationRef = useRef(0);
   const [serverSnapshot, setServerSnapshot] = useState<
     Extract<WebLearnerStateResult, { status: 'ok' }>['snapshot'] | null
   >(null);
@@ -395,6 +406,11 @@ export function LearnerHome({
     // A cookie expiry or account switch must not retain the previous learner's
     // in-memory review, identity, metrics, or card session.
     setSessionItems(null);
+    temporaryWindowRef.current = null;
+    blockedContentIdsRef.current = new Set();
+    serverStateReadGenerationRef.current += 1;
+    setTemporaryAccessPaused(false);
+    setTemporaryAccessVersion((version) => version + 1);
     setScreen('today');
     setCompletedSessions(0);
     setServerFaces([]);
@@ -660,15 +676,54 @@ export function LearnerHome({
     cardShownAtRef.current = Date.now();
   }, [screen, sessionIndex]);
 
+  const pauseTemporaryAccess = useCallback(() => {
+    const window = temporaryWindowRef.current;
+    if (!window) return;
+    setTemporaryAccessPaused(true);
+    setServerFaces((faces) => faces.filter((face) => !window.contentIds.has(face.id)));
+  }, []);
+
   const applyServerStateResult = useCallback(
-    async (result: Awaited<ReturnType<typeof fetchWebLearnerState>>, expectedUserId: string) => {
-      if (activeSessionSubjectRef.current !== expectedUserId) return;
+    async (
+      result: Awaited<ReturnType<typeof fetchWebLearnerState>>,
+      expectedUserId: string,
+      generation: number,
+    ) => {
+      if (
+        activeSessionSubjectRef.current !== expectedUserId ||
+        generation !== serverStateReadGenerationRef.current
+      )
+        return;
       if (result.status === 'ok') {
+        const requestStartedAt = performance.now();
+        const requestStartedWallTime = Date.now();
         try {
-          const response = await fetch('/api/learner/cards', { cache: 'no-store' });
+          const response = await fetch('/api/learner/cards', {
+            cache: 'no-store',
+            headers: { 'x-learnbox-read-owner': expectedUserId },
+          });
+          if (
+            activeSessionSubjectRef.current !== expectedUserId ||
+            generation !== serverStateReadGenerationRef.current
+          )
+            return;
+          if (response.status === 401) {
+            setServerFaces([]);
+            setServerSnapshot(null);
+            setServerStateOwner(null);
+            noteSessionEnded(expectedUserId);
+            setAuthenticated(false);
+            setSessionUserId(null);
+            setServerSyncState('local-only');
+            return;
+          }
           if (!response.ok) throw new Error('cards unavailable');
           const body: unknown = await response.json();
-          if (activeSessionSubjectRef.current !== expectedUserId) return;
+          if (
+            activeSessionSubjectRef.current !== expectedUserId ||
+            generation !== serverStateReadGenerationRef.current
+          )
+            return;
           if (
             !body ||
             typeof body !== 'object' ||
@@ -677,9 +732,33 @@ export function LearnerHome({
             !body.items.every(isStartSliceItem)
           )
             throw new Error('invalid card faces');
-          setServerFaces(body.items);
+          const ids = new Set(body.items.map((item) => item.id));
+          const hint = 'temporaryAccess' in body ? body.temporaryAccess : undefined;
+          const nextWindow = readTemporaryContentWindow(
+            hint,
+            ids,
+            requestStartedAt,
+            requestStartedWallTime,
+          );
+          const blocked = new Set(blockedContentIdsRef.current);
+          for (const id of temporaryWindowRef.current?.contentIds ?? []) {
+            if (!ids.has(id)) blocked.add(id);
+          }
+          for (const id of ids) blocked.delete(id);
+          blockedContentIdsRef.current = blocked;
+          temporaryWindowRef.current = nextWindow;
+          const expired = nextWindow !== null && temporaryContentRemainingMs(nextWindow) <= 0;
+          setTemporaryAccessPaused(expired);
+          setTemporaryAccessVersion((version) => version + 1);
+          setServerFaces(
+            expired ? body.items.filter((item) => !nextWindow.contentIds.has(item.id)) : body.items,
+          );
         } catch {
-          if (activeSessionSubjectRef.current !== expectedUserId) return;
+          if (
+            activeSessionSubjectRef.current !== expectedUserId ||
+            generation !== serverStateReadGenerationRef.current
+          )
+            return;
           setServerFaces([]);
           setServerSnapshot(null);
           setServerStateOwner(null);
@@ -709,44 +788,99 @@ export function LearnerHome({
     [noteSessionEnded],
   );
 
+  const readServerState = useCallback(
+    async (expectedUserId: string) => {
+      if (activeSessionSubjectRef.current !== expectedUserId) return;
+      const generation = ++serverStateReadGenerationRef.current;
+      setServerSyncState('loading');
+      const result = await fetchWebLearnerState(fetch, expectedUserId);
+      await applyServerStateResult(result, expectedUserId, generation);
+    },
+    [applyServerStateResult],
+  );
+
   useEffect(() => {
     if (!authenticated || !isServerOtp || !sessionUserId || typeof window === 'undefined') return;
-    let cancelled = false;
-    const readServerState = () => {
-      setServerSyncState('loading');
-      void fetchWebLearnerState()
-        .then((result) => {
-          if (cancelled) return;
-          void applyServerStateResult(result, sessionUserId);
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setServerSyncState('error');
-        });
-    };
     const goOffline = () => {
       setServerSyncState('offline');
     };
     const goOnline = () => {
-      readServerState();
+      void readServerState(sessionUserId);
     };
-    readServerState();
+    void readServerState(sessionUserId);
     window.addEventListener('offline', goOffline);
     window.addEventListener('online', goOnline);
     return () => {
-      cancelled = true;
+      serverStateReadGenerationRef.current += 1;
       window.removeEventListener('offline', goOffline);
       window.removeEventListener('online', goOnline);
     };
-  }, [authenticated, isServerOtp, sessionUserId, applyServerStateResult]);
+  }, [authenticated, isServerOtp, sessionUserId, readServerState]);
 
   const retryServerStateRead = useCallback(() => {
     if (!authenticated || !isServerOtp || !sessionUserId || typeof window === 'undefined') return;
-    setServerSyncState('loading');
-    void fetchWebLearnerState()
-      .then((result) => applyServerStateResult(result, sessionUserId))
-      .catch(() => setServerSyncState('error'));
-  }, [authenticated, isServerOtp, sessionUserId, applyServerStateResult]);
+    void readServerState(sessionUserId);
+  }, [authenticated, isServerOtp, sessionUserId, readServerState]);
+
+  // Only subscription-aware responses create this lifecycle. Legacy/free-only clients do not poll.
+  useEffect(() => {
+    if (!authenticated || !isServerOtp || !temporaryWindowRef.current) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const expire = () => {
+      const remaining = temporaryWindowRef.current
+        ? temporaryContentRemainingMs(temporaryWindowRef.current)
+        : Infinity;
+      if (remaining > 0) {
+        timer = setTimeout(expire, Math.min(remaining, 2_147_483_647));
+        return;
+      }
+      pauseTemporaryAccess();
+      retryServerStateRead();
+    };
+    timer = setTimeout(
+      expire,
+      Math.max(0, Math.min(temporaryContentRemainingMs(temporaryWindowRef.current), 2_147_483_647)),
+    );
+    const refresh = () => {
+      if (
+        temporaryWindowRef.current !== null &&
+        temporaryContentRemainingMs(temporaryWindowRef.current) <= 0
+      )
+        pauseTemporaryAccess();
+      retryServerStateRead();
+    };
+    const visible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) refresh();
+    }, 60_000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [
+    authenticated,
+    isServerOtp,
+    temporaryAccessVersion,
+    pauseTemporaryAccess,
+    retryServerStateRead,
+  ]);
+
+  const contentAccessUnavailable = (id: string) =>
+    blockedContentIdsRef.current.has(id) ||
+    (temporaryWindowRef.current?.contentIds.has(id) === true &&
+      (temporaryAccessPaused || temporaryContentRemainingMs(temporaryWindowRef.current) <= 0));
+  const ensureContentAccess = (id: string) => {
+    if (!contentAccessUnavailable(id)) return true;
+    pauseTemporaryAccess();
+    retryServerStateRead();
+    return false;
+  };
 
   const flushServerReviewQueue = useCallback(() => {
     if (!authenticated || !isServerOtp || !sessionUserId || typeof window === 'undefined') return;
@@ -975,7 +1109,7 @@ export function LearnerHome({
   const begin = () => {
     const itemsForSession = studyItems;
     const nextIndex = resumableSessionIndex ?? 0;
-    if (!itemsForSession[nextIndex]) return;
+    if (!itemsForSession[nextIndex] || !ensureContentAccess(itemsForSession[nextIndex].id)) return;
     setSessionItems(itemsForSession);
     setScreen('card');
     setFlipped(false);
@@ -1119,6 +1253,8 @@ export function LearnerHome({
     setPendingPersonalWordSyncCount(nextQueue.length);
   };
   const recordAnswer = (answer: { grade: Grade; response?: BinaryResponse }) => {
+    const item = studyItems[sessionIndex];
+    if (!item || !ensureContentAccess(item.id)) return;
     const nextGrade = answer.grade;
     if (gradeSubmissionRef.current) return;
     gradeSubmissionRef.current = true;
@@ -1594,6 +1730,32 @@ export function LearnerHome({
 
   if (screen === 'card') {
     const currentItem = studyItems[sessionIndex];
+    if (currentItem && contentAccessUnavailable(currentItem.id)) {
+      return (
+        <main className="app-shell card-screen" data-testid="learnbox-app">
+          <section className="section-card" aria-label="بررسی دسترسی اشتراک">
+            <h1>دسترسی این کارت نیاز به بررسی دارد</h1>
+            <p role="status">
+              برای ادامه، اعتبار دسترسی را از سرور بررسی کن. پیشرفت و پاسخ‌های ذخیره‌شدهٔ قبلی
+              محفوظ‌اند.
+            </p>
+            <button className="primary-button" onClick={retryServerStateRead}>
+              بررسی دوبارهٔ دسترسی
+            </button>
+            <button
+              className="text-button"
+              style={{ minHeight: 44 }}
+              onClick={() => {
+                setSessionItems(null);
+                setScreen('today');
+              }}
+            >
+              بازگشت به امروز
+            </button>
+          </section>
+        </main>
+      );
+    }
     const mediaSources = buildStartMediaSources(currentItem.id, startMediaMode);
     const completedCount = sessionIndex;
     const remainingCount = studyItems.length - completedCount;
@@ -1620,13 +1782,15 @@ export function LearnerHome({
               ? `${currentItem.german}؛ ${currentItem.persian}. برای برگشتن به روی کارت، فعال کن`
               : `${currentItem.german}. برای دیدن معنی، فعال کن`
           }
-          onClick={() => setFlipped(!flipped)}
+          onClick={() => {
+            if (ensureContentAccess(currentItem.id)) setFlipped(!flipped);
+          }}
           onKeyDown={(event) => {
             // Only the card itself: Enter/Space inside the nested pronunciation buttons must not flip it.
             if (event.target !== event.currentTarget) return;
             if (event.key !== 'Enter' && event.key !== ' ') return;
             event.preventDefault();
-            if (event.repeat) return;
+            if (event.repeat || !ensureContentAccess(currentItem.id)) return;
             setFlipped((value) => !value);
           }}
         >
@@ -1792,7 +1956,7 @@ export function LearnerHome({
         primaryActionRef={startReviewRef}
         streakDays={streakDays}
         reviewedToday={reviewedToday}
-        studyItems={studyItems}
+        studyItems={studyItems.filter((item) => !contentAccessUnavailable(item.id))}
         soundEnabled={soundEnabled}
         onToggleSound={() => handleToggleSound(!soundEnabled)}
         onNavigate={(dest) => {

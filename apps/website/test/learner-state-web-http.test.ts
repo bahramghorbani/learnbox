@@ -53,6 +53,31 @@ function readSubject(request: Request): string | null {
 }
 
 describe('web learner state HTTP boundary', () => {
+  it('refuses a stale tab owner before reading the newly signed-in account', async () => {
+    const deps = dependencies();
+    const response = await handleWebLearnerStateGet(
+      get('https://learnbox.example/api/learner/state', {
+        headers: { 'x-test-subject': 'account-b', 'x-learnbox-read-owner': 'account-a' },
+      }),
+      deps,
+      readSubject,
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(deps.readLearnerState).not.toHaveBeenCalled();
+  });
+  it('uses the cookie subject, never the consistency header, for an owner-bound read', async () => {
+    const deps = dependencies();
+    const response = await handleWebLearnerStateGet(
+      get('https://learnbox.example/api/learner/state', {
+        headers: { 'x-test-subject': 'account-a', 'x-learnbox-read-owner': 'account-a' },
+      }),
+      deps,
+      readSubject,
+    );
+    expect(response.status).toBe(200);
+    expect(deps.readLearnerState).toHaveBeenCalledWith('account-a');
+  });
   it('derives identity only from the verified learner cookie subject and serializes the canonical snapshot', async () => {
     const deps = dependencies();
     const response = await handleWebLearnerStateGet(

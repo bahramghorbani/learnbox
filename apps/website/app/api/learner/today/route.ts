@@ -1,6 +1,6 @@
 import { Pool } from 'pg';
 import { authenticateLearner } from '../../../../lib/learner-auth';
-import { packAccessSql } from '../../../../lib/pack-access';
+import { curriculumCteSql, packAccessSql } from '../../../../lib/pack-access';
 import {
   dayOfWeekOfKey,
   readCurriculumProgress,
@@ -70,9 +70,11 @@ export async function GET(request: Request): Promise<Response> {
 
     // 2. Cards due for review (today or overdue)
     const dueCards = await pool.query(
-      `SELECT COUNT(*) as due_count
-       FROM card_schedules
-       WHERE user_id = $1 AND due_at <= NOW()`,
+      `WITH ${curriculumCteSql('$1')}
+       SELECT COUNT(*) as due_count
+       FROM card_schedules cs
+       JOIN curriculum c ON c.card_id = cs.card_id
+       WHERE cs.user_id = $1 AND cs.due_at <= NOW()`,
       [userId],
     );
     const dueCount = parseInt(dueCards.rows[0]?.due_count ?? '0', 10);

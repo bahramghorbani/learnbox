@@ -253,6 +253,14 @@ export function createPackPublishRoute(dependencies: LifecycleDependencies<'publ
 
 function archiveResponse(result: ArchivePackResult) {
   switch (result.status) {
+    case 'active_subscriptions':
+      return json(
+        {
+          code: 'active_subscriptions',
+          message: 'تا پایان اعتبار مشترکان فعال، بایگانی این بسته مجاز نیست.',
+        },
+        { status: 409 },
+      );
     case 'applied':
       return json({ status: 'applied', deactivatedCardCount: result.deactivatedCardCount });
     case 'idempotent':

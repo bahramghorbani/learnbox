@@ -15,8 +15,8 @@ import { toPersianDigits } from '../persian-digits';
  * that are BOTH published and listed) and `/api/store/my-packs` is what the learner may actually
  * access. Neither returns card content, so nothing protected can reach this screen.
  *
- * Ownership shown here is the server's `owned` flag, derived from the same rule the content guards
- * use — the screen never decides for itself who owns what. The activate button is a request, not a
+ * Ownership uses the server's lasting-right `owned` flag; temporary access is separate `hasAccess`.
+ * The screen never decides for itself who owns what. The activate button is a request, not a
  * grant: `POST /api/store/activate` re-checks every condition server-side.
  *
  * Replaces an earlier prototype that fetched sample card words into a detail view (protected
@@ -34,11 +34,13 @@ type CataloguePack = {
   featured: boolean;
   commercialSummary: string | null;
   totalCards: number;
+  hasAccess?: boolean;
   owned: boolean;
 };
 
 /** Mirrors `LearnerPack` in lib/store-catalogue.ts. */
 type OwnedPack = {
+  accessVia?: 'free' | 'permanent' | 'subscription';
   id: string;
   name: string;
   totalCards: number;
@@ -502,6 +504,7 @@ export function StoreScreen({
                         <span className="store-owned-name">{pack.name}</span>
                         <span className="store-owned-meta">
                           {toPersianDigits(pack.totalCards)} کارت
+                          {pack.accessVia === 'subscription' ? ' · با اشتراک' : ''}
                         </span>
                       </li>
                     ))}
@@ -578,6 +581,8 @@ export function StoreScreen({
                             <h3>{pack.name}</h3>
                             {pack.owned ? (
                               <span className="store-tag store-tag-owned">دریافت‌شده</span>
+                            ) : pack.hasAccess ? (
+                              <span className="store-tag store-tag-owned">دسترسی با اشتراک</span>
                             ) : pack.isFree ? (
                               <span className="store-tag store-tag-free">رایگان</span>
                             ) : (
@@ -620,7 +625,11 @@ export function StoreScreen({
                               onClick={() => void purchase(pack.id)}
                               disabled={busy}
                             >
-                              {busy ? 'در حال انتقال به درگاه…' : 'خرید بسته'}
+                              {busy
+                                ? 'در حال انتقال به درگاه…'
+                                : pack.hasAccess
+                                  ? 'خرید دائمی بسته'
+                                  : 'خرید بسته'}
                             </button>
                           )}
                         </li>

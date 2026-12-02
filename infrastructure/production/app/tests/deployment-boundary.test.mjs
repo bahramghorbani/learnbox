@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const appInfrastructure = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = resolve(appInfrastructure, '../../..');
 
-function renderedCompose() {
+function renderedCompose(environmentOverrides = {}) {
   return JSON.parse(
     execFileSync(
       'docker',
@@ -22,7 +22,11 @@ function renderedCompose() {
         '--format',
         'json',
       ],
-      { cwd: appInfrastructure, encoding: 'utf8' },
+      {
+        cwd: appInfrastructure,
+        encoding: 'utf8',
+        env: { ...process.env, ...environmentOverrides },
+      },
     ),
   );
 }
@@ -48,6 +52,21 @@ test('only the learner app receives OTP, database, session and private-media con
   assert.equal(environment.LEARNBOX_PRIVATE_MEDIA_ATTACHMENT_ENABLED, 'false');
   assert.match(environment.DATABASE_URL, /^postgresql:\/\//);
   assert.ok(!JSON.stringify(configuration).includes('learnbox-website'));
+});
+
+test('temporary subscription access is a default-off runtime gate, not a public build switch', () => {
+  const flag = 'LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED';
+  const service = renderedCompose({ [flag]: '' }).services['learner-app'];
+  assert.equal(service.environment[flag], 'false');
+  assert.equal(service.build.args[flag], undefined);
+  assert.equal(
+    renderedCompose({ [flag]: 'true' }).services['learner-app'].environment[flag],
+    'true',
+  );
+  assert.match(
+    readFileSync(resolve(appInfrastructure, 'app.env.example'), 'utf8'),
+    /^LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED=false$/m,
+  );
 });
 
 test('the server app environment file cannot enter source control', () => {

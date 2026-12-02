@@ -54,6 +54,7 @@ describe('deletion plan ordering', () => {
       'card_schedules',
       'learner_reconciliation_cursors',
       'mobile_learner_sessions',
+      'subscription_access_periods',
       'user_packs',
       'payment_logs',
       // A support ticket carries the learner's message and support reply, both of which are live

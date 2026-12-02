@@ -64,6 +64,7 @@ export const LEARNER_DATA_TABLES: readonly string[] = [
   'card_schedules',
   'learner_reconciliation_cursors',
   'mobile_learner_sessions',
+  'subscription_access_periods',
   'user_packs',
   'payment_logs',
   // Learner-authored support content is live personal data. It is removed before the user row so

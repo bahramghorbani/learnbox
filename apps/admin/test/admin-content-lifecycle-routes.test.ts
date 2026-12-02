@@ -287,6 +287,20 @@ describe('submit-review and archive outcomes', () => {
     expect(await response.json()).toEqual({ code: 'nothing_to_submit', packStatus: 'draft' });
   });
 
+  it('reports an active-subscription withdrawal conflict without claiming an archive', async () => {
+    const deps = dependencies();
+    deps.store.archivePack = vi.fn(async () => ({
+      status: 'active_subscriptions' as const,
+    })) as never;
+    const response = await createPackArchiveRoute(deps as never)(post('archive', { packId }));
+    expect(response.status).toBe(409);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toEqual({
+      code: 'active_subscriptions',
+      message: 'تا پایان اعتبار مشترکان فعال، بایگانی این بسته مجاز نیست.',
+    });
+  });
+
   it('reports the deactivated card count on archive', async () => {
     const deps = dependencies();
     const response = await createPackArchiveRoute(deps as never)(post('archive', { packId }));

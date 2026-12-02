@@ -35,6 +35,9 @@ export async function handleWebLearnerStateGet(
 
   const subject = readSubject(request);
   if (!subject) return error('invalidToken', 401);
+  // Consistency check only: a stale tab must not relabel another cookie account's data.
+  const expectedOwner = request.headers.get('x-learnbox-read-owner');
+  if (expectedOwner !== null && expectedOwner !== subject) return error('invalidToken', 401);
 
   try {
     // The device zone is passed only when the client sent one. With no `tz` the call is exactly the

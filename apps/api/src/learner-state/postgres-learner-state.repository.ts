@@ -43,12 +43,24 @@ export class PostgresLearnerStateRepository implements LearnerStateRepository, D
     private readonly packAccess?: PackAccessPredicate,
   ) {}
 
+  private cardAccessSql(cardAlias: string, userParam: string): string {
+    if (!this.packAccess) return 'true';
+    return `EXISTS (
+      SELECT 1 FROM card_versions cv
+      WHERE cv.card_id = ${cardAlias}.id AND cv.status = 'published'
+    ) AND EXISTS (
+      SELECT 1 FROM pack_cards pc
+      JOIN packs p ON p.id = pc.pack_id
+      WHERE pc.card_id = ${cardAlias}.id AND ${this.packAccess('p', userParam)}
+    )`;
+  }
+
   async findSchedules(userId: string): Promise<LearnerScheduleRow[]> {
     const result = await this.pool.query<ScheduleRow>(
       `SELECT s.card_id, c.content_id, s.state, s.stability_days, s.difficulty, s.lapses, s.due_at
          FROM card_schedules s
          JOIN cards c ON c.id = s.card_id
-        WHERE s.user_id = $1
+        WHERE s.user_id = $1 AND ${this.cardAccessSql('c', '$1')}
         ORDER BY s.due_at, s.card_id`,
       [userId],
     );
@@ -74,15 +86,7 @@ export class PostgresLearnerStateRepository implements LearnerStateRepository, D
            LEFT JOIN card_schedules s
              ON s.user_id = $1 AND s.card_id = c.id
           WHERE s.card_id IS NULL
-            AND EXISTS (
-              SELECT 1 FROM card_versions cv WHERE cv.card_id = c.id AND cv.status = 'published'
-            )
-            AND EXISTS (
-              SELECT 1
-                FROM pack_cards pc
-                JOIN packs p ON p.id = pc.pack_id
-               WHERE pc.card_id = c.id AND ${this.packAccess('p', '$1')}
-            )
+            AND ${this.cardAccessSql('c', '$1')}
           ORDER BY c.content_id
           LIMIT $2`,
         [userId, limit],
@@ -202,6 +206,7 @@ export class PostgresLearnerStateRepository implements LearnerStateRepository, D
             SELECT 1 FROM card_versions cv
              WHERE cv.card_id = c.id AND cv.status IN ('approved', 'published')
           )
+          AND ${this.cardAccessSql('c', '$1')}
         ORDER BY c.content_id`,
       [userId, cardIds],
     );
