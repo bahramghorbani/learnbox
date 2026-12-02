@@ -16,7 +16,7 @@ start. Historical tasks remain for traceability and must not be duplicated.
 - Preserve permanent pack rights, progress, existing checkout and all default-off activation gates.
 - Prohibited without separate owner approval: live migration, external catalog changes, real
   payment, store submission, Production deployment/activation, tag and public release.
-- Resume: owner explicitly authorized continuing after the hourly AI limit and delegated risk-based model selection. Media/no-store, mounted-session expiry, read-owner/generation races and Today preview denial are implemented and independently reviewed; bounded browser cutoff/renewal/denial and RTL/keyboard checks passed. Final candidate full gates and required CI/merge remain.
+- Resume: owner authorized resumption after the MacBook restart. Commit `f0abb34631844a054680ad47b91c7e6e39a3b061` was verified clean and pushed; [PR #609](https://github.com/bahramghorbani/learnbox/pull/609) is open. Local full gates passed on its unchanged implementation tree `0b438faf263dc6d81bbcbe830e7b5c51234a0cc2`; exact-final-head required CI and merge remain. Media/no-store, mounted-session expiry, read-owner/generation races and Today preview denial are independently reviewed; bounded browser cutoff/renewal/denial and RTL/keyboard checks passed. Risk-based model selection remains delegated.
 - Status: pricing accepted/merged with four required checks green; runtime remains off/unpublished. Access-core slice in progress: ledger/lifecycle, canonical ownership vs access, schedules/frozen-plan/Today expiry, account deletion and archival guarantees; all mutation stays with parent. Checkout/banner/monitoring/native lifecycle remain pending.
 
 ### Current release execution

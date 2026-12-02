@@ -39,7 +39,14 @@ passes but failed an obsolete worker security assertion; that assertion now enfo
 named-cache boundary. Full root check/build/74 migrations then passed on the unchanged staged
 checkpoint. Final integration also wires the default-off access flag through the repository Compose
 and sets Learner candidate 1.9.0 (additive feature); actual Compose tests pass 9/9. Final-candidate
-rerun/CI/merge and atomic fulfillment remain pending. No complete subscription capability is
+local check/build and 74-migration validation passed on the unchanged committed tree
+`0b438faf263dc6d81bbcbe830e7b5c51234a0cc2`. After restart, commit
+`f0abb34631844a054680ad47b91c7e6e39a3b061` was verified clean, scanned and pushed;
+[PR #609](https://github.com/bahramghorbani/learnbox/pull/609) is open. Exact-final-head CI,
+merge and atomic fulfillment remain pending. Both Vercel statuses on the implementation head
+explicitly report blocked deployments, and its GitHub deployment count is zero; effective
+hosting settings remain unverified after the earlier authenticated inventory returned 403.
+No complete subscription capability is
 claimed. Admin candidate 1.8.0 and pricing/UI remain default-off and unpublished.
 No live migration, external SKU, paid test, store submission, deploy, activation, tag or public
 release is authorized by repository implementation.

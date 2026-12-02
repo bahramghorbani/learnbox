@@ -2,6 +2,22 @@
 
 Date: 2026-12-01. In progress; not a release, migration or activation report.
 
+## Restart and remote handoff — 2026-12-02
+
+The original implementation commit `f0abb34631844a054680ad47b91c7e6e39a3b061` and its clean
+tree `0b438faf263dc6d81bbcbe830e7b5c51234a0cc2` survived the owner-requested MacBook restart.
+The recorded immutable-tree full check/build, 74-migration and whitespace gates all exited zero.
+The exact outgoing one-commit secret scan was repeated after restart and passed; the remote branch
+was read back at that exact SHA. [PR #609](https://github.com/bahramghorbani/learnbox/pull/609)
+is open. The next documentation-only handoff does not change application behavior; final-head
+required CI and merge remain pending, separate from local validation.
+
+Both Vercel statuses on this implementation SHA say `Deployment was blocked`; its GitHub deployment
+lookup returned zero. These observations do not replace authenticated effective hosting settings:
+the earlier inventory returned HTTP 403. No hosting setting, live migration, external catalog,
+payment, production activation or deployment was changed. The older checkpoints below remain
+historical evidence, not the current gate status.
+
 ## Baseline and authority
 
 - Pricing PR #608 merged at `1fd1fc90a6099d0287909004c7b6d6292c98f685`; reviewed head

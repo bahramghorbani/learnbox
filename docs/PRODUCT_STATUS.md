@@ -32,8 +32,10 @@
   tests passed on isolated native PostgreSQL 17.6, including the actual Docker dump (19/19 roles).
   Whole-read generation/owner checks and Today presentation filtering close reproduced mounted-session
   races; latest mounted tests pass 15/15. Prior downloaded bytes cannot be retrospectively revoked.
-  The full root check, workspace build and 74-migration validator passed on the pre-version/template
-  checkpoint; the final candidate rerun and required CI remain distinct gates. Learner 1.9.0 is a
+  The full root check, workspace build and 74-migration validator also passed on the final
+  version/template implementation tree `0b438faf263dc6d81bbcbe830e7b5c51234a0cc2`.
+  [PR #609](https://github.com/bahramghorbani/learnbox/pull/609) is open after the restart;
+  exact-final-head required CI and merge remain distinct gates. Learner 1.9.0 is a
   minor-version candidate for additive temporary account access, not a released version.
 - **Not complete:** paid temporary rights, expiry-aware learning/media/offline,
   subscription checkout, Store banner, subscriber monitoring, native renewal/restore.
