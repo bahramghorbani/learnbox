@@ -1,5 +1,32 @@
 # Subscription access-core implementation evidence
 
+## Stable-main acceptance checkpoint — 2026-12-02
+
+PR #609 is merged at `78406a22a0b457a8669a57b24a856f39b5bfdecd`; merge tree
+`8050977000ec0855dddd92f32a024352f87b5584` equals tested head
+`9aaf1576399810711da1062f2ecf6a78d69d380a`. Run `46825322218` passed all four
+required contexts (`quality`, `secrets`, `mobile`, `production-stack`), verified through the
+exact-head API. Local CI-transport full check/build, 74-migration validation and clean/unchanged
+index assertions passed. The outgoing three-commit secret scan found no leaks; this does not
+classify all historical broad-workspace findings. Runtime source is unchanged after the bounded
+independent review; the later test-only transport correction is documented below.
+
+After owner login, Vercel identity and authenticated GET-only settings inspection succeeded.
+Projects `learnbox` (`prj_nrbYN6HAjoRidMzDwOQ9fwJTeIfd`) and `learnbox-admin-preview`
+(`prj_aR4pRHFMfKfRmmYetVXNDA7RpWD0`) both report `paused=true`, production branch `main`,
+and `gitProviderOptions.createDeployments=disabled`. Environment inventory emitted names,
+targets and types only, never values. Repository hooks are empty; its workflow runs checks,
+not deployments. After merge, both provider records for the exact merge SHA were `BLOCKED`
+with target `production` and ref `main`; GitHub deployments for that SHA were zero. Optional
+Vercel failure statuses mean blocked hosting, not failed application tests. App/Admin DNS points
+to the CDN; that is blast-radius evidence, not the deployment-prevention control.
+
+No hosting setting, live migration, deployment, runtime activation, external SKU, real payment,
+tag or public release changed. Learner 1.9.0 and Admin 1.8.0 remain candidates. Checkout/banner,
+atomic paid fulfillment, monitoring and native renewal/restore remain pending. Previously delivered
+bytes cannot be retrospectively revoked; synthetic browser transport is not deployed E2E.
+Earlier sections below are historical checkpoints, not the current gate status.
+
 Date: 2026-12-01. In progress; not a release, migration or activation report.
 
 ## Restart and remote handoff — 2026-12-02

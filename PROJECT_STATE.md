@@ -1,6 +1,23 @@
 # LearnBox stable project state
 
-**Last reviewed:** 2026-12-01 (subscription pricing repository merge; no Production change)
+**Last reviewed:** 2026-12-02 (subscription access-core repository merge; no Production change)
+
+## Subscription access-core — merged, not deployed
+
+PR #609 merged at `78406a22a0b457a8669a57b24a856f39b5bfdecd`; its tree
+`8050977000ec0855dddd92f32a024352f87b5584` equals the tested head
+`9aaf1576399810711da1062f2ecf6a78d69d380a`. All four required checks passed in run
+`46825322218`; full local check/build and 74-migration validation also passed.
+The repository now has independent temporary rights, exact expiry/revocation, privacy deletion,
+catalog-availability guards, access-aware schedules/frozen plans/Today/media and mounted-session
+expiry without deleting progress, permanent ownership or queued answers. Migrations 0073/0074 and
+`LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED` remain unapplied/default-off in this work; no live action occurred.
+Learner 1.9.0 and Admin 1.8.0 are candidates, not published releases. Atomic paid fulfillment,
+checkout/banner, subscriber monitoring and native renewal/restore remain pending.
+Authenticated GET-only hosting verification found both connected Vercel projects paused with Git
+deployments disabled. After merge, both recorded `BLOCKED` production/main events and GitHub
+reported zero deployments for the merge SHA; no hosting setting changed. Evidence and limits:
+[subscription access implementation](docs/evidence/SUBSCRIPTION_ACCESS_IMPLEMENTATION.md).
 
 ## Subscription pricing foundation — merged, not deployed
 

@@ -21,24 +21,20 @@
   review and four exact-head CI checks passed; merged as PR #608 at `1fd1fc90a6099d0287909004c7b6d6292c98f685`.
 - **Approved prices, not automatic seeds:** 550,000 and 995,000 tomans respectively, entered via
   Admin. Approved product and price-protection policy: [plan](planning/ALL_PACK_SUBSCRIPTIONS_PLAN.md).
-- **Access-core in progress, unmerged:** schedule/frozen-plan/Today bypasses reproduced red→green;
-  exact-day ledger/revocation, privacy deletion and catalog-availability guards tested on PostgreSQL.
-  Store/library distinguish temporary access from lasting ownership; queued-review expiry/revocation
-  crosses the real HTTP/service/SQL boundary without altering progress. Bounded component-browser
-  QA is not deployed E2E. Strong source review and mounted/browser expiry proofs are complete for
-  this slice; final-head CI/merge and atomic paid fulfillment remain pending. [Evidence](evidence/SUBSCRIPTION_ACCESS_IMPLEMENTATION.md).
-- **Latest unmerged media checkpoint:** temporary-only network responses use private, no-store
-  under the exact-true access gate; lasting/free and flag-off behavior remains unchanged. Focused
-  tests passed on isolated native PostgreSQL 17.6, including the actual Docker dump (19/19 roles).
-  Whole-read generation/owner checks and Today presentation filtering close reproduced mounted-session
-  races; latest mounted tests pass 15/15. Prior downloaded bytes cannot be retrospectively revoked.
-  The full root check, workspace build and 74-migration validator also passed on the final
-  version/template implementation tree `0b438faf263dc6d81bbcbe830e7b5c51234a0cc2`.
-  [PR #609](https://github.com/bahramghorbani/learnbox/pull/609) is open after the restart;
-  exact-final-head required CI and merge remain distinct gates. Learner 1.9.0 is a
-  minor-version candidate for additive temporary account access, not a released version.
-- **Not complete:** paid temporary rights, expiry-aware learning/media/offline,
-  subscription checkout, Store banner, subscriber monitoring, native renewal/restore.
+- **Access-core verified in repository, merged, default-off:** [PR #609](https://github.com/bahramghorbani/learnbox/pull/609)
+  merged at `78406a22a0b457a8669a57b24a856f39b5bfdecd`, with the exact tested tree
+  `8050977000ec0855dddd92f32a024352f87b5584`. All four required checks passed on head
+  `9aaf1576399810711da1062f2ecf6a78d69d380a`; local full check/build and 74 migrations passed.
+  Independent temporary ledger/revocation, privacy deletion, catalog availability,
+  schedule/frozen-plan/Today enforcement, ownership/access separation and temporary-only no-store
+  media are implemented. Mounted-session expiry preserves progress and queued answers; source review
+  and bounded browser proofs are recorded in [evidence](evidence/SUBSCRIPTION_ACCESS_IMPLEMENTATION.md).
+  Browser QA used synthetic transport, not deployed E2E; previously delivered bytes are not
+  retrospectively revoked. The card-window suite passes with CI plaintext and verify-full fixtures
+  without changing production TLS. Both paused Vercel projects block Git deployments, including
+  the verified main-merge events. Learner 1.9.0 remains an unpublished candidate.
+- **Not complete:** atomic paid temporary-rights fulfillment, subscription checkout, Store banner,
+  subscriber monitoring, native renewal/restore, and deployed end-to-end subscription operation.
 - **Not activated:** no live schema/config change, no SKU created, no paid purchase, no release.
   Existing permanent pack purchases remain separate. Myket must not offer subscription sales.
 
