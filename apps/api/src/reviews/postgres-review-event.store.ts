@@ -5,7 +5,7 @@ import type {
   ReviewEventStore,
   ReviewEventWriteResult,
 } from '@learnbox/learning-engine';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 interface ReviewEventRow {
   id: string;
@@ -57,6 +57,13 @@ export class ReviewIdempotencyConflictError extends Error {
   }
 }
 
+export class ReviewAccessExpiredError extends Error {
+  constructor() {
+    super('Review access is no longer available.');
+    this.name = 'ReviewAccessExpiredError';
+  }
+}
+
 const payloadMatches = (existing: PersistedReviewEvent, input: ReviewEventInput): boolean =>
   existing.cardId === input.cardId &&
   existing.grade === input.grade &&
@@ -104,10 +111,17 @@ export class PostgresReviewEventStore implements ReviewEventStore {
   constructor(
     private readonly pool: Pool,
     private readonly verifyBinaryReviewSchema?: () => Promise<void>,
-    private readonly packAccess?: (packAlias: string, userParam: string) => string,
+    private readonly packAccess?: (
+      packAlias: string,
+      userParam: string,
+      time?: 'transaction' | 'statement',
+    ) => string,
   ) {}
 
-  private reviewableCardSql(userParam: string): string {
+  private reviewableCardSql(
+    userParam: string,
+    time: 'transaction' | 'statement' = 'transaction',
+  ): string {
     return this.packAccess
       ? `EXISTS (
             SELECT 1
@@ -119,7 +133,7 @@ export class PostgresReviewEventStore implements ReviewEventStore {
             SELECT 1
               FROM pack_cards pc
               JOIN packs p ON p.id = pc.pack_id
-             WHERE pc.card_id = c.id AND ${this.packAccess('p', userParam)}
+             WHERE pc.card_id = c.id AND ${this.packAccess('p', userParam, time)}
           )`
       : `EXISTS (
             SELECT 1
@@ -163,7 +177,7 @@ export class PostgresReviewEventStore implements ReviewEventStore {
     }
     const client = await this.pool.connect();
     try {
-      await client.query('BEGIN');
+      await client.query(this.packAccess ? 'BEGIN ISOLATION LEVEL READ COMMITTED' : 'BEGIN');
       // The `response` column exists only after migration 0023; `duration_ms` only after 0048. Each is
       // named in the statement ONLY when the caller actually set it, so with every optional field unset
       // this is exactly the v1.2.1 statement and runs unchanged on a database that predates them.
@@ -194,15 +208,20 @@ export class PostgresReviewEventStore implements ReviewEventStore {
 
       if (claimed.rows.length === 0) {
         await client.query('ROLLBACK');
-        const existing = await this.findByLearnerAndClientEventId(
-          input.userId,
-          input.clientEventId,
-        );
+        const existing = await this.findLearnerEvent(client, input.userId, input.clientEventId);
         if (!existing) throw new Error('Idempotent review event was not available after conflict.');
         if (!payloadMatches(existing.event, input)) {
           throw new ReviewIdempotencyConflictError(input.userId, input.clientEventId);
         }
         return { ...existing, idempotent: true };
+      }
+
+      if (this.packAccess) {
+        const authorized = await client.query(
+          `SELECT 1 FROM cards c WHERE c.id = $2 AND ${this.reviewableCardSql('$1', 'statement')}`,
+          [input.userId, input.cardId],
+        );
+        if (authorized.rowCount !== 1) throw new ReviewAccessExpiredError();
       }
 
       const schedule = await client.query<ScheduleRow>(
@@ -263,7 +282,15 @@ export class PostgresReviewEventStore implements ReviewEventStore {
     userId: string,
     clientEventId: string,
   ): Promise<ReviewEventWriteResult | null> {
-    const result = await this.pool.query<ReviewEventRow & ScheduleRow & ReconciliationCursorRow>(
+    return this.findLearnerEvent(this.pool, userId, clientEventId);
+  }
+
+  private async findLearnerEvent(
+    db: Pool | PoolClient,
+    userId: string,
+    clientEventId: string,
+  ): Promise<ReviewEventWriteResult | null> {
+    const result = await db.query<ReviewEventRow & ScheduleRow & ReconciliationCursorRow>(
       `SELECT e.id, e.user_id, e.card_id, e.grade, e.occurred_at, e.client_event_id, e.duration_ms,
               s.state, s.stability_days, s.difficulty, s.lapses, s.due_at,
               ${CURSOR_COLUMN}

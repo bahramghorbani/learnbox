@@ -55,22 +55,29 @@ export function isLearnerUserId(value: unknown): value is string {
  * cannot share one SELECT. Sharing the PREDICATE is what makes the rule single-sourced; a test
  * asserts every learner query site uses it.
  */
-export function subscriptionAccessSql(userParam: string): string {
+export function subscriptionAccessSql(
+  userParam: string,
+  time: 'transaction' | 'statement' = 'transaction',
+): string {
   // Omit even the relation reference while disabled: an older deployed schema remains usable.
   if (process.env.LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED !== 'true') return 'false';
   return `EXISTS (
     SELECT 1 FROM subscription_access_periods sap
-    WHERE ${activeSubscriptionPeriodSql(userParam)}
+    WHERE ${activeSubscriptionPeriodSql(userParam, time)}
   )`;
 }
 
 /** Shared row eligibility: authorization and client refresh hints must use the same paid facts. */
-function activeSubscriptionPeriodSql(userParam: string): string {
+function activeSubscriptionPeriodSql(
+  userParam: string,
+  time: 'transaction' | 'statement' = 'transaction',
+): string {
+  const now = time === 'statement' ? 'statement_timestamp()' : 'CURRENT_TIMESTAMP';
   return `sap.user_id = ${userParam}::uuid
-      AND sap.starts_at <= CURRENT_TIMESTAMP AND sap.expires_at > CURRENT_TIMESTAMP
+      AND sap.starts_at <= ${now} AND sap.expires_at > ${now}
       AND NOT EXISTS (
         SELECT 1 FROM subscription_access_revocations sar
-        WHERE sar.period_id = sap.id AND sar.effective_at <= CURRENT_TIMESTAMP
+        WHERE sar.period_id = sap.id AND sar.effective_at <= ${now}
       )`;
 }
 
@@ -100,9 +107,13 @@ export function permanentPackAccessSql(packAlias: string, userParam: string): st
 }
 
 /** Canonical authorization combines lasting rights with published-only temporary access. */
-export function packAccessSql(packAlias: string, userParam: string): string {
+export function packAccessSql(
+  packAlias: string,
+  userParam: string,
+  time: 'transaction' | 'statement' = 'transaction',
+): string {
   return `(${permanentPackAccessSql(packAlias, userParam)} OR (
-    ${packAlias}.status = 'published' AND ${subscriptionAccessSql(userParam)}
+    ${packAlias}.status = 'published' AND ${subscriptionAccessSql(userParam, time)}
   ))`;
 }
 

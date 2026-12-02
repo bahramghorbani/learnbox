@@ -151,6 +151,10 @@ const replayPool = (existingRow: typeof conflictingRow) => {
   const client = {
     query: async (sql: string) => {
       if (sql.startsWith('INSERT INTO review_events')) return { rows: [] };
+      if (sql.startsWith('SELECT e.id')) {
+        scopedLookupSql = sql;
+        return { rows: [existingRow] };
+      }
       if (sql.startsWith('UPDATE card_schedules')) {
         updateCalls += 1;
         return { rows: [] };
@@ -372,6 +376,12 @@ describe('PostgresReviewEventStore learner-scoped idempotency', () => {
       query: async (sql: string) => {
         transactionCalls.push(sql);
         if (sql.startsWith('INSERT INTO review_events')) return { rows: [] };
+        if (sql.startsWith('SELECT e.id'))
+          return {
+            rows: [
+              { ...conflictingRow, grade: input.grade, occurred_at: input.occurredAt, cursor: '7' },
+            ],
+          };
         return { rows: [] };
       },
       release: () => undefined,
@@ -404,6 +414,7 @@ describe('PostgresReviewEventStore learner-scoped idempotency', () => {
       'BEGIN',
       'INSERT',
       'ROLLBACK',
+      'SELECT',
     ]);
     expect(transactionCalls.some((sql) => sql.startsWith('UPDATE review_events'))).toBe(false);
   });
