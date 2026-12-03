@@ -313,4 +313,28 @@ suite('native subscription settlement (isolated PostgreSQL, synthetic verified r
     );
     expect(event.rows[0]).toEqual({ status: 'refunded', check_count: 7, revoked: true });
   });
+  it('installs the expanded refund check validated and rerunnable on PostgreSQL', async () => {
+    const migration = readFileSync(
+      join(__dirname, '../../../database/migrations/0080_native_subscription_refund_timeline.sql'),
+      'utf8',
+    );
+    const constraint = async () =>
+      (
+        await pool.query<{ convalidated: boolean }>(
+          `SELECT convalidated FROM pg_constraint WHERE conname='purchase_order_events_kind_expanded_check'
+       AND conrelid='public.purchase_order_events'::regclass`,
+        )
+      ).rows;
+    expect(await constraint()).toEqual([{ convalidated: true }]);
+    expect(
+      (
+        await pool.query(
+          `SELECT 1 FROM pg_constraint WHERE conname='purchase_order_events_kind_check'
+       AND conrelid='public.purchase_order_events'::regclass`,
+        )
+      ).rows,
+    ).toHaveLength(0);
+    await pool.query(migration);
+    expect(await constraint()).toEqual([{ convalidated: true }]);
+  });
 });
