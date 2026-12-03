@@ -111,6 +111,15 @@ const INVENTORY: Record<string, Entry> = {
     category: 'guarded',
     authMarker: 'authenticateLearner(request)',
   },
+  // Dormant native subscription routes: guard first, default-off, learner-authenticated, provider-verified.
+  'app/api/store/subscriptions/native/[store]/initiate/route.ts': {
+    category: 'guarded',
+    authMarker: 'authenticateLearner(request)',
+  },
+  'app/api/store/subscriptions/native/[store]/verify/route.ts': {
+    category: 'guarded',
+    authMarker: 'authenticateLearner(request)',
+  },
   // Native store receipts remain cookie-authenticated browser mutations and verify provider state
   // server-side before any entitlement is granted.
   'app/api/store/purchase/[store]/verify/route.ts': {

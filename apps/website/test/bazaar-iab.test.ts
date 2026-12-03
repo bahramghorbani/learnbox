@@ -46,7 +46,7 @@ describe('Cafe Bazaar receipt verifier', () => {
 
   it('treats refunds and 404 not_found as not paid', async () => {
     expect(await verify(fakeBazaar(json(200, { purchaseState: 1 })))).toEqual({
-      status: 'not_paid',
+      status: 'refunded',
     });
     expect(await verify(fakeBazaar(json(404, { error: 'not_found' })))).toEqual({
       status: 'not_paid',

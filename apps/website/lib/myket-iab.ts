@@ -10,7 +10,8 @@
  */
 
 export type StoreIabReceiptOutcome =
-  | { status: 'paid'; developerPayload?: string }
+  | { status: 'paid'; developerPayload?: string; startsAt?: string; expiresAt?: string }
+  | { status: 'refunded' }
   | { status: 'not_paid' }
   /** Network failure or an unreadable response — NOT proof of non-payment. Caller must not grant. */
   | { status: 'error' };

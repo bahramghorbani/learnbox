@@ -92,7 +92,7 @@ export function createBazaarVerifier(
               ? { developerPayload: body.developerPayload }
               : {}),
           };
-        if (body.purchaseState === purchaseStateRefunded) return { status: 'not_paid' };
+        if (body.purchaseState === purchaseStateRefunded) return { status: 'refunded' };
         return { status: 'error' };
       }
       return { status: 'error' };
