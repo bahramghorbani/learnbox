@@ -100,7 +100,7 @@ suite('deployed application version against the expanded schema', () => {
       await root?.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => undefined);
     }
     await root?.end();
-  });
+  }, 180_000);
 
   it('keeps every table the deployed version reads', async () => {
     const before = await deployed.query<{ table_name: string }>(

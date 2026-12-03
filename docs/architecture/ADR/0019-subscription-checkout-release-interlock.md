@@ -70,9 +70,19 @@ separate approval for live payment and release actions.
 Repository code for the isolated checkout host exists and is dormant: `/api/checkout/*` routes return
 404 unless `LEARNBOX_CHECKOUT_ORIGIN` is set and the `Host` matches it; checkout OTP issues a distinct
 `__Host-` cookie signed with `LEARNBOX_CHECKOUT_SESSION_SECRET`; learner and checkout tokens are
-mutually unreadable (`apps/website/test/checkout-session.test.ts`, `checkout-boundary.test.ts`). The
-interlock remains unconditionally false. Acceptance items 3 and 5 (shipped-client inventory, host/rollout
-plan) and the Caddy/DNS/secret provisioning are still open owner-gated work.
+mutually unreadable (`apps/website/test/checkout-session.test.ts`, `checkout-boundary.test.ts`).
+Migration 0077 adds `checkout_sign_in` without removing `sign_in`, so the prior app binary can keep
+issuing and verifying learner OTP during migration-first rollout and rollback. Both OTP routes
+select their purpose server-side; isolated PostgreSQL tests prove cross-purpose verification fails
+without consuming a challenge and request-rate limits stay purpose-scoped. The checkout result
+route reads only the session subject's subscription attempt (no provider call); the result screen
+reports verified status only from that authenticated read, with unknown/offline states kept
+non-committal. These are repository tests, not deployed or browser/proxy evidence.
+
+The sales interlock remains unconditionally false. Acceptance items 3 and 5 (shipped-client
+inventory, host/rollout plan), Caddy/DNS/secret provisioning, reverse-proxy cross-host proof,
+real browser RTL/accessibility/offline QA, native provider lifecycle and independent security
+review remain open; no live migration, deployment or payment action is authorized.
 
 ## Rollback
 

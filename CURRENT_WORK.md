@@ -5,24 +5,25 @@
 ## Active work
 
 **Isolated subscription checkout — dormant implementation in PR #618 (2026-12-03).** Branch
-`feat/subscription-isolated-checkout` now includes isolated OTP/session routes, checkout logout
+`feat/subscription-isolated-checkout` now includes isolated OTP/session routes (migration 0077
+adds a separate checkout OTP purpose without breaking old `sign_in` clients), checkout logout
 with server-side revocation, bounded sliding renewal, a checkout-host-only Persian OTP/offers
-page, and a checkout-host subscription callback return with a non-committal result screen.
-Focused route/UI tests pass with synthetic inputs; `pnpm check` passed formatting, lint,
-typecheck, 76-migration validation and the Website suite (1232 passed, 444 skipped), then
-stopped at the Admin m16 DB integration suite because local Postgres refused connections on
-port 5432. DB-backed callback/purchase tests were skipped without Postgres. ADR 0019's `subscriptionCheckoutChannelVerified()` remains
-unconditionally false: no subscription offers are exposed and no HTTP sale can start. No
-Production, provider, DNS/TLS, store or migration action was taken.
+page, a checkout-host subscription callback return, and an authenticated result screen backed
+by a session-owned, subscription-only receipt read with no gateway call. Synthetic PostgreSQL
+OTP tests prove both cross-purpose denials and independent rate-limit buckets; subscription
+commerce tests prove owner-scoped receipt reads, while checkout route tests reject learner
+cookies and other-user purchase IDs. `pnpm check` passed against disposable PostgreSQL with
+serial workspace test execution after local parallel database teardown timed out; migration
+validation covers 77 files. The sales interlock stays unconditionally false: no
+subscription offers are exposed and no HTTP sale can start. No Production, provider, DNS/TLS,
+store or live migration action was taken.
 
-Remaining: isolate OTP challenge purpose across learner and checkout (both currently use
-`sign_in`); implement authenticated checkout-host receipt/result verification instead of the
-non-committal return screen; run a real Postgres-backed callback/purchase suite and real browser
-RTL/accessibility/offline QA; exercise cross-host and forged-header security cases against a
-running reverse proxy; prove shipped-client boundaries and native Bazaar/Sibapp lifecycle.
-Bazaar's official subscription and Postman documentation differ on renewal-token status lookup;
-provider confirmation remains necessary. Complete all ADR 0019 exit conditions and an independent
-security review before any sales activation. No deployment or sale is authorized by this branch.
+Remaining: real browser RTL/accessibility/offline QA; cross-host and forged-header security
+cases against a running reverse proxy; shipped-client inventory and native Bazaar/Sibapp
+lifecycle proof. Bazaar's official subscription and Postman documentation differ on
+renewal-token status lookup; provider confirmation remains necessary. Complete ADR 0019 exit
+conditions and independent security review before sales activation. No deployment or sale is
+authorized by this branch.
 
 **All-pack subscriptions — repository implementation merged, pre-sale work remains.** Stable facts
 are in `PROJECT_STATE.md`; trusted-channel and native provider lifecycle evidence remain external

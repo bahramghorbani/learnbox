@@ -1,7 +1,7 @@
 # LearnBox product status
 
 **Document role:** canonical, human-readable product and delivery status.
-**Last reviewed:** 2026-12-02 (all-pack subscription commerce merge; broader historical inventory is retained below).
+**Last reviewed:** 2026-12-03 (isolated checkout branch remains unmerged/dormant; broader historical inventory retained below).
 **Status vocabulary:**
 
 - **Implemented:** code or documented foundation exists.
@@ -11,6 +11,19 @@
 - **Blocked:** design/code exists but an external dependency prevents safe activation.
 - **Planned:** approved direction, not implemented as a release feature.
 - **Out of scope:** not part of the current product release.
+
+## Isolated subscription checkout — 2026-12-03 (unmerged PR #618, dormant/partial)
+
+- Owner-approved isolated checkout host has repository-only OTP/session, offer, callback and
+  authenticated purchase-result paths. Migration 0077 adds a purpose-scoped checkout challenge;
+  synthetic PostgreSQL tests prove cross-host challenge denial and separate rate-limit buckets.
+  Result reads the session subject's subscription attempt only, without contacting the gateway;
+  route and UI tests cover learner-cookie rejection, other-user 404, unknown and offline states.
+- `subscriptionCheckoutChannelVerified()` stays unconditionally false: offers/purchases remain
+  hard-blocked. No live migration, DNS/TLS, secret provisioning, deployment, paid test, provider
+  call or release occurred. Shipped-client inventory, reverse-proxy/browser security and RTL QA,
+  independent security review and native Bazaar/Sibapp lifecycle evidence remain pre-sale gates.
+  See [ADR 0019](architecture/ADR/0019-subscription-checkout-release-interlock.md).
 
 ## All-pack subscription commerce — 2026-12-02 (merged, dormant)
 
