@@ -49,6 +49,27 @@ class LearnBoxNativeBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun requestPurchase(sku: String): String = requestPurchase(sku, null)
 
+    @JavascriptInterface
+    fun requestSubscriptionPurchase(sku: String, developerPayload: String): String {
+        if (BuildConfig.STORE_CHANNEL != "android_bazaar" || !developerPayload.matches(Regex("[0-9a-f]{64}")))
+            return PurchaseBridgeLogic.unavailable()
+        val bridge = billingBridge ?: return PurchaseBridgeLogic.unavailable()
+        activity.runOnUiThread {
+            bridge.launchPurchase(sku, developerPayload, { result -> activity.deliverPurchaseResult(result) }, subscription = true)
+        }
+        return """{"status":"pending","channel":"${BuildConfig.STORE_CHANNEL}"}"""
+    }
+
+    @JavascriptInterface
+    fun restorePurchases(): String {
+        if (BuildConfig.STORE_CHANNEL != "android_bazaar") return PurchaseBridgeLogic.unavailable()
+        val bridge = billingBridge ?: return PurchaseBridgeLogic.unavailable()
+        activity.runOnUiThread {
+            bridge.restorePurchases { result -> activity.deliverRestoreResult(result) }
+        }
+        return """{"status":"pending"}"""
+    }
+
     fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?): Boolean =
         billingBridge?.onActivityResult(requestCode, resultCode, data) ?: false
 

@@ -16,7 +16,8 @@ interface BillingBridge {
      * device but can't yet be verified server-side must report "error", never "succeeded" — a
      * fake success here is indistinguishable from a real one to the web app's entitlement code.
      */
-    fun launchPurchase(sku: String, developerPayload: String?, onResult: (String) -> Unit)
+    fun launchPurchase(sku: String, developerPayload: String?, onResult: (String) -> Unit, subscription: Boolean = false)
+    fun restorePurchases(onResult: (String) -> Unit)
 
     /** Forward from the hosting Activity's onActivityResult. Returns true if this bridge
      * handled it (i.e. requestCode matched), false if the Activity should handle it itself. */

@@ -123,6 +123,15 @@ class MainActivity : Activity() {
         nativeBridge.onActivityResult(requestCode, resultCode, data)
     }
 
+    fun deliverRestoreResult(resultJson: String) {
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.LearnBoxNativeCallbacks?.onRestoreResult(${org.json.JSONObject.quote(resultJson)})",
+                null,
+            )
+        }
+    }
+
     /** Posts a purchase's final outcome to the page. Must run on the UI thread (WebView
      * requirement); callers may be on any thread. */
     fun deliverPurchaseResult(resultJson: String) {

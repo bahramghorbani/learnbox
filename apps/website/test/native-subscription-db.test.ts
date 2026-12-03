@@ -6,10 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { guardForcedTeardown } from './support/forced-teardown-guard';
 import {
   initiateNativeSubscription,
+  readNativeSubscriptionOffers,
   verifyNativeSubscription,
   reconcileNativeSubscriptions,
 } from '../lib/store-native-subscription';
 import type { StoreIabReceiptOutcome } from '../lib/myket-iab';
+import { readSubscriptionStore } from '../lib/store-subscription';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url && process.env.CI) throw new Error('TEST_DATABASE_URL required');
@@ -97,6 +99,12 @@ suite('native subscription settlement (isolated PostgreSQL, synthetic verified r
     expect((await initiateNativeSubscription(pool, alice, 'cafe_bazaar', 180))?.sku).toBe(
       'lb.sub.180',
     );
+    expect(await readNativeSubscriptionOffers(pool, 'cafe_bazaar', alice)).toEqual([
+      { durationDays: 180, amountTomans: 550000 },
+    ]);
+    expect(await readNativeSubscriptionOffers(pool, 'sibapp', alice)).toEqual([
+      { durationDays: 365, amountTomans: 995000 },
+    ]);
   });
   it('issues only a verified exact 180-day period, never a permanent pack grant; rejects replay and wrong user', async () => {
     const offer = (await initiateNativeSubscription(pool, alice, 'cafe_bazaar', 180))!;
@@ -336,5 +344,14 @@ suite('native subscription settlement (isolated PostgreSQL, synthetic verified r
     ).toHaveLength(0);
     await pool.query(migration);
     expect(await constraint()).toEqual([{ convalidated: true }]);
+  });
+  it('reads only the authenticated learner periods including source, expiry and refund', async () => {
+    const own = await readSubscriptionStore(pool, alice);
+    const other = await readSubscriptionStore(pool, bob);
+    expect(own.periods.some((period) => period.provider === 'cafe_bazaar')).toBe(true);
+    expect(own.periods.every((period) => typeof period.expiresAt === 'string')).toBe(true);
+    expect(other.periods.some((period) => period.provider === 'cafe_bazaar')).toBe(false);
+    expect(other.periods.some((period) => period.revokedAt !== null)).toBe(true);
+    expect((await readSubscriptionStore(pool, 'invalid-user')).periods).toEqual([]);
   });
 });

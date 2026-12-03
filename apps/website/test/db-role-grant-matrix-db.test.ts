@@ -43,6 +43,17 @@ const dbName = `roles_${randomBytes(4).toString('hex')}`;
 const migrationsDir = join(__dirname, '../../../database/migrations');
 const rolesFile = join(__dirname, '../../../infrastructure/database/db-roles-p0.sql');
 
+const suffix = randomBytes(4).toString('hex');
+const roleNames = {
+  learnbox_app: `lb_app_${suffix}`,
+  learnbox_admin: `lb_admin_${suffix}`,
+  learnbox_migrator: `lb_migrator_${suffix}`,
+};
+const scopedRoles = (sql: string): string =>
+  sql.replace(
+    /\blearnbox_(app|admin|migrator)\b/g,
+    (name) => roleNames[name as keyof typeof roleNames],
+  );
 // Fresh per run and never persisted: these credentials exist only inside this throwaway database.
 const passwords = {
   learnbox_app: randomBytes(16).toString('hex'),
@@ -66,7 +77,7 @@ const readMigration = (file: string): string => readFileSync(join(migrationsDir,
 
 function roleUrl(role: keyof typeof passwords): string {
   const u = new URL(url as string);
-  u.username = role;
+  u.username = roleNames[role];
   u.password = passwords[role];
   u.pathname = `/${dbName}`;
   return u.toString();
@@ -101,7 +112,7 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
     const upTo0022 = files.filter((f) => f < '0023');
     const from0023 = files.filter((f) => f >= '0023');
 
-    for (const file of upTo0022) await admin.query(readMigration(file));
+    for (const file of upTo0022) await admin.query(scopedRoles(readMigration(file)));
 
     // The real role cutover, applied where production applied it: after 0022, before 0023. Its
     // leading REVOKEs are the reason a later migration must grant explicitly — reproducing that
@@ -110,13 +121,12 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
       .split('\n')
       .filter((line) => !line.startsWith('\\'))
       .join('\n');
-    await admin.query(rolesSql);
-
+    await admin.query(scopedRoles(rolesSql));
     for (const role of Object.keys(passwords) as (keyof typeof passwords)[]) {
-      await admin.query(`ALTER ROLE ${role} WITH PASSWORD '${passwords[role]}'`);
+      await admin.query(`ALTER ROLE ${roleNames[role]} WITH PASSWORD '${passwords[role]}'`);
     }
 
-    for (const file of from0023) await admin.query(readMigration(file));
+    for (const file of from0023) await admin.query(scopedRoles(readMigration(file)));
 
     // Fixtures owned by the owner role: the restricted roles are tested on their own statements,
     // not on their ability to create other surfaces' rows.
@@ -153,8 +163,8 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
     await Promise.allSettled([app?.end(), adminRole?.end(), migrator?.end(), admin?.end()]);
     await root?.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
     // Roles are cluster-wide; drop them so a reused database server is left as it was found.
-    for (const role of Object.keys(passwords)) {
-      await root?.query(`DROP ROLE IF EXISTS ${role}`).catch(() => undefined);
+    for (const role of Object.values(roleNames)) {
+      await root?.query(`DROP ROLE IF EXISTS ${role}`);
     }
     await root?.end();
   });
@@ -221,7 +231,7 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
         WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`,
     );
     expect(Number(rows[0].n)).toBeGreaterThanOrEqual(40);
-    for (const role of Object.keys(passwords)) {
+    for (const role of Object.values(roleNames)) {
       const { rows: r } = await admin.query<{ rolsuper: boolean }>(
         `SELECT rolsuper FROM pg_roles WHERE rolname = $1`,
         [role],
@@ -501,8 +511,9 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
       }>(
         `SELECT
            has_function_privilege('public', 'learner_published_card_media_ref(text, text)', 'EXECUTE') AS public_exec,
-           has_function_privilege('learnbox_admin', 'learner_published_card_media_ref(text, text)', 'EXECUTE') AS admin_exec,
-           has_function_privilege('learnbox_app', 'learner_published_card_media_ref(text, text)', 'EXECUTE') AS app_exec`,
+           has_function_privilege($1, 'learner_published_card_media_ref(text, text)', 'EXECUTE') AS admin_exec,
+           has_function_privilege($2, 'learner_published_card_media_ref(text, text)', 'EXECUTE') AS app_exec`,
+        [roleNames.learnbox_admin, roleNames.learnbox_app],
       );
       expect(rows[0]).toEqual({ public_exec: false, admin_exec: false, app_exec: true });
     });
@@ -815,11 +826,11 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
       );
       const forTables = rows.find((r) => r.objtype === 'r');
       const forSequences = rows.find((r) => r.objtype === 'S');
-      expect(forTables?.acl).toContain('learnbox_migrator=r');
-      expect(forSequences?.acl).toContain('learnbox_migrator=r');
+      expect(forTables?.acl).toContain(`${roleNames.learnbox_migrator}=r`);
+      expect(forSequences?.acl).toContain(`${roleNames.learnbox_migrator}=r`);
       // Least privilege: the application roles get no blanket future access.
-      expect(rows.map((r) => r.acl).join(' ')).not.toContain('learnbox_app=');
-      expect(rows.map((r) => r.acl).join(' ')).not.toContain('learnbox_admin=');
+      expect(rows.map((r) => r.acl).join(' ')).not.toContain(`${roleNames.learnbox_app}=`);
+      expect(rows.map((r) => r.acl).join(' ')).not.toContain(`${roleNames.learnbox_admin}=`);
     });
 
     it('produces a complete pg_dump with the backup credential', () => {

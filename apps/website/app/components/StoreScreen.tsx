@@ -237,6 +237,13 @@ export function StoreScreen({
         return;
       }
       const pending = nativeSkuRef.current;
+      if (
+        !pending &&
+        window.dispatchEvent(
+          new CustomEvent('learnbox:subscription-purchase', { detail: rawResult }),
+        )
+      )
+        return;
       nativeSkuRef.current = null;
       const sku = pending?.sku;
       if (
