@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { isCheckoutHost } from '../../../../../lib/checkout-boundary';
 
 import { verifyPurchase } from '../../../../../lib/store-purchase';
 import { zarinpalProviderFromEnvironment } from '../../../../../lib/zarinpal-config';
@@ -37,11 +38,13 @@ export async function GET(request: Request): Promise<Response> {
   const callbackStatus = url.searchParams.get('Status');
 
   const appOrigin = process.env.LEARNBOX_PUBLIC_APP_ORIGIN ?? url.origin;
-  const redirect = (query: string) =>
+  const redirect = (query: string, checkout = false) =>
     new Response(null, {
       status: 303,
       headers: {
-        Location: `${appOrigin}/?${query}`,
+        Location: checkout
+          ? `${new URL(process.env.LEARNBOX_CHECKOUT_ORIGIN!).origin}/checkout/result?${query}`
+          : `${appOrigin}/?${query}`,
         'Cache-Control': 'private, no-store',
         'Referrer-Policy': 'no-referrer',
       },
@@ -63,9 +66,17 @@ export async function GET(request: Request): Promise<Response> {
       { authority, callbackStatus },
     );
     if (outcome.status === 'unknown') return redirect('purchase=unknown');
-    // Only the internal transaction id travels in the URL. No amount, no pack, no gateway
-    // reference, no claim of success — the app fetches all of that as the authenticated learner.
-    return redirect(`purchase=${encodeURIComponent(outcome.purchaseId)}`);
+    // Only subscriptions returning on the configured checkout host may use its result path.
+    // A permanent-pack callback retains the learner-app destination even on that host.
+    let checkout = false;
+    if (isCheckoutHost(request)) {
+      const kind = await pool.query<{ subscription_price_version_id: string | null }>(
+        'SELECT subscription_price_version_id FROM purchase_events WHERE id=$1',
+        [outcome.purchaseId],
+      );
+      checkout = kind.rows[0]?.subscription_price_version_id != null;
+    }
+    return redirect(`purchase=${encodeURIComponent(outcome.purchaseId)}`, checkout);
   } catch {
     // An unexpected failure here must not read as a failed payment: the learner may have paid.
     return redirect('purchase=error');

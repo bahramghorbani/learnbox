@@ -11,10 +11,12 @@ vi.mock('next/headers', () => ({ headers: async () => ({ get: mocks.host }) }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 vi.mock('../app/checkout/CheckoutClient', () => ({ CheckoutClient: () => null }));
 import CheckoutPage from '../app/checkout/page';
+import CheckoutResult from '../app/checkout/result/page';
 
 describe('checkout server page host boundary', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
   it('rejects an unset host and the learner host', async () => {
@@ -30,5 +32,13 @@ describe('checkout server page host boundary', () => {
     await expect(CheckoutPage()).rejects.toThrow('not found');
     vi.stubEnv('LEARNBOX_CHECKOUT_ORIGIN', 'https://checkout.learnboxapp.com');
     expect((await CheckoutPage()).type).toBeDefined();
+  });
+  it('keeps the return result on the checkout host', async () => {
+    vi.stubGlobal('React', { createElement });
+    vi.stubEnv('LEARNBOX_CHECKOUT_ORIGIN', 'https://checkout.learnboxapp.com');
+    mocks.host.mockReturnValue('app.learnboxapp.com');
+    await expect(CheckoutResult()).rejects.toThrow('not found');
+    mocks.host.mockReturnValue('checkout.learnboxapp.com');
+    expect((await CheckoutResult()).type).toBe('main');
   });
 });

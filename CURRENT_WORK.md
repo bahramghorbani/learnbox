@@ -4,21 +4,23 @@
 
 ## Active work
 
-**Isolated subscription checkout — unfinished local work (2026-12-03).** Branch
-`feat/subscription-isolated-checkout` is based on `658d641` and has uncommitted changes; it is not
-ready for a PR or release. Checkout OTP endpoints now apply the checkout origin guard before OTP
-runtime construction; the focused session and mutation inventory tests passed (109 tests). The
-cross-cookie test now calls the actual learner session reader. The interlock in ADR 0019 remains
-unconditionally closed. No Production, provider or store action was taken.
+**Isolated subscription checkout — dormant implementation in PR #618 (2026-12-03).** Branch
+`feat/subscription-isolated-checkout` now includes isolated OTP/session routes, checkout logout
+with server-side revocation, bounded sliding renewal, a checkout-host-only Persian OTP/offers
+page, and a checkout-host subscription callback return with a non-committal result screen.
+Focused route/UI tests pass with synthetic inputs; DB-backed callback/purchase tests are skipped
+locally without Postgres. ADR 0019's `subscriptionCheckoutChannelVerified()` remains
+unconditionally false: no subscription offers are exposed and no HTTP sale can start. No
+Production, provider, DNS/TLS, store or migration action was taken.
 
 Remaining: isolate OTP challenge purpose across learner and checkout (both currently use
-`sign_in`), implement and test checkout session renewal/logout and a complete user flow, exercise
-real cross-host and forged-header security cases, and complete native Bazaar/Sibapp subscription
-lifecycle and provider verification. Bazaar's official subscription and Postman documentation differ
-on whether a renewal token works for the subscription-status endpoint; do not assume either behavior
-without provider confirmation or suitable verified evidence. Prove shipped-client boundaries and
-all ADR 0019 exit conditions before proposing sales activation. Full checks, independent security
-review, PR and CI remain pending.
+`sign_in`); implement authenticated checkout-host receipt/result verification instead of the
+non-committal return screen; run a real Postgres-backed callback/purchase suite and real browser
+RTL/accessibility/offline QA; exercise cross-host and forged-header security cases against a
+running reverse proxy; prove shipped-client boundaries and native Bazaar/Sibapp lifecycle.
+Bazaar's official subscription and Postman documentation differ on renewal-token status lookup;
+provider confirmation remains necessary. Complete all ADR 0019 exit conditions and an independent
+security review before any sales activation. No deployment or sale is authorized by this branch.
 
 **All-pack subscriptions — repository implementation merged, pre-sale work remains.** Stable facts
 are in `PROJECT_STATE.md`; trusted-channel and native provider lifecycle evidence remain external

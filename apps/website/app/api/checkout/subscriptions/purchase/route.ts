@@ -55,7 +55,9 @@ export async function POST(request: Request): Promise<Response> {
       {
         pool,
         provider: zarinpal.provider,
-        callbackOrigin: zarinpal.config.callbackOrigin,
+        callbackOrigin: process.env.LEARNBOX_CHECKOUT_ORIGIN
+          ? new URL(process.env.LEARNBOX_CHECKOUT_ORIGIN).origin
+          : zarinpal.config.callbackOrigin,
         sandbox: zarinpal.config.sandbox,
       },
       {
