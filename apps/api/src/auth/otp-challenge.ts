@@ -13,7 +13,7 @@ export const otpRequestPolicy = {
   maxRequestsPerIp: 10,
 } as const;
 
-export type OtpPurpose = 'sign_in';
+export type OtpPurpose = 'sign_in' | 'checkout_sign_in';
 
 export type OtpChallengeRecord = {
   id: string;

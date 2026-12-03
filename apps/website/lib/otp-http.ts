@@ -2,7 +2,7 @@ import { guardMutation } from './mutation-guard';
 import { inactivityWindowSeconds } from './server-session';
 import type { WebLearnerIdentityOutcome } from './web-identity';
 
-type OtpPurpose = 'sign_in';
+type OtpPurpose = 'sign_in' | 'checkout_sign_in';
 
 type RequestChallengeInput = {
   phoneE164: string;
@@ -38,6 +38,7 @@ export type OtpHttpDependencies = {
   verifyChallenge(input: VerifyChallengeInput): Promise<VerifyChallengeOutcome>;
   resolveSessionSubject(input: ResolveSessionSubjectInput): Promise<WebLearnerIdentityOutcome>;
   createSession(subject: string): string;
+  purpose?: OtpPurpose;
   serializeSessionCookie?(token: string, request: Request): string;
   guardMutation?(request: Request): Response | null;
 };
@@ -65,7 +66,7 @@ export async function handleOtpRequest(
     const outcome = await dependencies.requestChallenge({
       phoneE164,
       clientIpHash: dependencies.hashClientIp(clientIp),
-      purpose: 'sign_in',
+      purpose: dependencies.purpose ?? 'sign_in',
     });
     if (outcome.status === 'rate_limited') {
       return jsonResponse({ error: 'request_limited' }, 429, {
@@ -103,7 +104,11 @@ export async function handleOtpVerification(
   }
 
   try {
-    const outcome = await dependencies.verifyChallenge({ challengeId, code, purpose: 'sign_in' });
+    const outcome = await dependencies.verifyChallenge({
+      challengeId,
+      code,
+      purpose: dependencies.purpose ?? 'sign_in',
+    });
     if (outcome.status !== 'verified') {
       return jsonResponse({ error: 'verification_failed' }, 400);
     }

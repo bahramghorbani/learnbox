@@ -13,6 +13,7 @@ export async function POST(request: Request): Promise<Response> {
   if (rejected) return rejected;
   const dependencies = otpHttpDependenciesFromEnvironment(process.env, {
     createSession: createCheckoutSession,
+    purpose: 'checkout_sign_in',
     serializeSessionCookie: serializeCheckoutSessionCookie,
     guardMutation: guardCheckoutMutation,
   });
