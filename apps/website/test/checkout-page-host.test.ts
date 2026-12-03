@@ -37,8 +37,13 @@ describe('checkout server page host boundary', () => {
     vi.stubGlobal('React', { createElement });
     vi.stubEnv('LEARNBOX_CHECKOUT_ORIGIN', 'https://checkout.learnboxapp.com');
     mocks.host.mockReturnValue('app.learnboxapp.com');
-    await expect(CheckoutResult()).rejects.toThrow('not found');
+    await expect(CheckoutResult({ searchParams: Promise.resolve({}) })).rejects.toThrow(
+      'not found',
+    );
     mocks.host.mockReturnValue('checkout.learnboxapp.com');
-    expect((await CheckoutResult()).type).toBe('main');
+    expect(
+      (await CheckoutResult({ searchParams: Promise.resolve({ purchase: 'synthetic-id' }) })).props
+        .purchaseId,
+    ).toBe('synthetic-id');
   });
 });

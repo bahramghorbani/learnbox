@@ -1,10 +1,15 @@
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { isCheckoutHost } from '../../../lib/checkout-boundary';
+import { CheckoutResultClient } from './CheckoutResultClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function CheckoutResult() {
+export default async function CheckoutResult({
+  searchParams,
+}: {
+  searchParams: Promise<{ purchase?: string }>;
+}) {
   const host = (await headers()).get('host');
   if (
     !isCheckoutHost(
@@ -14,18 +19,5 @@ export default async function CheckoutResult() {
     )
   )
     notFound();
-  return (
-    <main className="app-shell card-screen" lang="fa" dir="rtl">
-      <section className="section-card">
-        <h1>بازگشت از درگاه</h1>
-        <p role="status">
-          نتیجهٔ پرداخت از نشانی بازگشت قابل تشخیص نیست. برای بررسی وضعیت اشتراک به برنامهٔ یادگیری
-          برگردید.
-        </p>
-        <a href="https://app.learnboxapp.com/" className="primary-button">
-          بازگشت به برنامه
-        </a>
-      </section>
-    </main>
-  );
+  return <CheckoutResultClient purchaseId={(await searchParams).purchase ?? ''} />;
 }
