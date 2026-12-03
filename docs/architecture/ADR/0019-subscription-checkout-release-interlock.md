@@ -65,6 +65,15 @@ No domain, cookie, native behavior, flag or endpoint may be enabled merely becau
 item is complete. The interlock changes only after the complete evidence set is reviewed alongside
 separate approval for live payment and release actions.
 
+## Implementation status (2026-12-03)
+
+Repository code for the isolated checkout host exists and is dormant: `/api/checkout/*` routes return
+404 unless `LEARNBOX_CHECKOUT_ORIGIN` is set and the `Host` matches it; checkout OTP issues a distinct
+`__Host-` cookie signed with `LEARNBOX_CHECKOUT_SESSION_SECRET`; learner and checkout tokens are
+mutually unreadable (`apps/website/test/checkout-session.test.ts`, `checkout-boundary.test.ts`). The
+interlock remains unconditionally false. Acceptance items 3 and 5 (shipped-client inventory, host/rollout
+plan) and the Caddy/DNS/secret provisioning are still open owner-gated work.
+
 ## Rollback
 
 Keep new sales off. Retain the additive ledger and paid rights/evidence; do not roll back by deleting

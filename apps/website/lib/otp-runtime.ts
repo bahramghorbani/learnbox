@@ -57,6 +57,12 @@ type OtpGlobal = typeof globalThis & {
 
 export function otpHttpDependenciesFromEnvironment(
   environment: OtpRuntimeEnvironment = process.env,
+  session: Pick<
+    OtpHttpDependencies,
+    'createSession' | 'serializeSessionCookie' | 'guardMutation'
+  > = {
+    createSession: createLearnerSession,
+  },
 ): OtpHttpDependencies | null {
   const config = readOtpRuntimeConfig(environment);
   if (!config) return null;
@@ -76,7 +82,11 @@ export function otpHttpDependenciesFromEnvironment(
     requestChallenge: (input) => requestService.request(input),
     verifyChallenge: (input) => verificationService.verify(input),
     resolveSessionSubject: (input) => identityStore.resolveUserId(input),
-    createSession: (subject) => createLearnerSession(subject),
+    createSession: session.createSession,
+    ...(session.serializeSessionCookie
+      ? { serializeSessionCookie: session.serializeSessionCookie }
+      : {}),
+    ...(session.guardMutation ? { guardMutation: session.guardMutation } : {}),
   };
 }
 

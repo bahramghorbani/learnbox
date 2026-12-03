@@ -4,6 +4,22 @@
 
 ## Active work
 
+**Isolated subscription checkout — unfinished local work (2026-12-03).** Branch
+`feat/subscription-isolated-checkout` is based on `658d641` and has uncommitted changes; it is not
+ready for a PR or release. Checkout OTP endpoints now apply the checkout origin guard before OTP
+runtime construction; the focused session and mutation inventory tests passed (109 tests). The
+cross-cookie test now calls the actual learner session reader. The interlock in ADR 0019 remains
+unconditionally closed. No Production, provider or store action was taken.
+
+Remaining: isolate OTP challenge purpose across learner and checkout (both currently use
+`sign_in`), implement and test checkout session renewal/logout and a complete user flow, exercise
+real cross-host and forged-header security cases, and complete native Bazaar/Sibapp subscription
+lifecycle and provider verification. Bazaar's official subscription and Postman documentation differ
+on whether a renewal token works for the subscription-status endpoint; do not assume either behavior
+without provider confirmation or suitable verified evidence. Prove shipped-client boundaries and
+all ADR 0019 exit conditions before proposing sales activation. Full checks, independent security
+review, PR and CI remain pending.
+
 **All-pack subscriptions — repository implementation merged, pre-sale work remains.** Stable facts
 are in `PROJECT_STATE.md`; trusted-channel and native provider lifecycle evidence remain external
 pre-sale blockers. No live migration, SKU change, paid test, deploy, activation, tag or public
