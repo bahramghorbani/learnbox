@@ -67,7 +67,7 @@ type NativePurchaseResult = {
 };
 
 type AndroidPurchaseBridge = {
-  requestPurchase: (sku: string) => string;
+  requestPurchase: (sku: string, developerPayload?: string) => string;
   /** Added with the Bazaar flavor; Myket APKs shipped before it lack this method. */
   getStoreChannel?: () => string;
 };
@@ -146,7 +146,11 @@ export function StoreScreen({
   const focusedCardRef = useRef<HTMLLIElement | null>(null);
   const [purchases, setPurchases] = useState<LearnerPurchase[] | 'error'>([]);
   const [checking, setChecking] = useState<string | null>(null);
-  const nativeSkuRef = useRef<{ sku: string; store: ReturnType<typeof nativeStore> } | null>(null);
+  const nativeSkuRef = useRef<{
+    sku: string;
+    store: ReturnType<typeof nativeStore>;
+    developerPayload?: string;
+  } | null>(null);
   /** Outcome of the last re-check, announced next to that purchase. */
   const [checkNote, setCheckNote] = useState<{ purchaseId: string; text: string } | null>(null);
 
@@ -258,7 +262,11 @@ export function StoreScreen({
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ sku, purchaseToken: result.purchaseToken }),
+          body: JSON.stringify({
+            sku,
+            purchaseToken: result.purchaseToken,
+            developerPayload: pending.developerPayload,
+          }),
         });
         if (!response.ok) {
           setActivation({
@@ -399,7 +407,11 @@ export function StoreScreen({
         });
         return;
       }
-      const body = (await response.json()) as { redirectUrl?: string; sku?: string };
+      const body = (await response.json()) as {
+        redirectUrl?: string;
+        sku?: string;
+        developerPayload?: string;
+      };
       if (bridge && store) {
         if (!body.sku) {
           setActivation({
@@ -409,8 +421,12 @@ export function StoreScreen({
           });
           return;
         }
-        nativeSkuRef.current = { sku: body.sku, store };
-        const result = JSON.parse(bridge.requestPurchase(body.sku)) as { status?: string };
+        nativeSkuRef.current = { sku: body.sku, store, developerPayload: body.developerPayload };
+        const result = JSON.parse(
+          body.developerPayload
+            ? bridge.requestPurchase(body.sku, body.developerPayload)
+            : bridge.requestPurchase(body.sku),
+        ) as { status?: string };
         if (result.status !== 'pending') {
           nativeSkuRef.current = null;
           setActivation({

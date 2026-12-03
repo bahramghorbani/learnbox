@@ -2,7 +2,11 @@ import { Pool } from 'pg';
 
 import { authenticateLearner } from '../../../../../../lib/learner-auth';
 import { guardMutation } from '../../../../../../lib/mutation-guard';
-import { iabStores, readPurchasableIabSku } from '../../../../../../lib/store-iab-purchase';
+import {
+  iabStores,
+  readPurchasableIabSku,
+  createNativePurchaseBinding,
+} from '../../../../../../lib/store-iab-purchase';
 import { requireVerifiedDatabaseTls } from '../../../../../../../api/dist/database/migration-runner.js';
 
 export const runtime = 'nodejs';
@@ -51,7 +55,16 @@ export async function POST(
   });
   try {
     const outcome = await readPurchasableIabSku(pool, session.subject, store.provider, packId);
-    if (outcome.ok) return Response.json({ sku: outcome.sku }, { headers });
+    if (outcome.ok) {
+      const developerPayload =
+        store.provider !== 'myket' && process.env.LEARNBOX_NATIVE_PACK_BINDING_REQUIRED === 'true'
+          ? await createNativePurchaseBinding(pool, session.subject, store.provider, outcome.sku)
+          : undefined;
+      return Response.json(
+        { sku: outcome.sku, ...(developerPayload ? { developerPayload } : {}) },
+        { headers },
+      );
+    }
     return Response.json(
       { error: outcome.reason },
       { status: outcome.reason === 'unavailable' ? 404 : 409, headers },

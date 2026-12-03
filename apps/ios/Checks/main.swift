@@ -6,6 +6,11 @@ func expect(_ ok: Bool, _ what: String) { if !ok { print("FAIL:", what); exit(1)
 let pkg = "078d1cf1-a7ba-4c00-b6eb-9dc33ae9399b"
 expect(SibappPurchase.purchaseURL(package: pkg)?.absoluteString
        == "sibapp://package_purchase?package=\(pkg)&developer_payload=", "purchase URL shape")
+let nonce = String(repeating: "a", count: 64)
+expect(SibappPurchase.purchaseURL(package: pkg, developerPayload: nonce)?.absoluteString
+       == "sibapp://package_purchase?package=\(pkg)&developer_payload=\(nonce)", "bound URL")
+expect(SibappPurchase.purchaseURL(package: pkg, developerPayload: "bad&payload") == nil, "invalid binding rejected")
+expect(SibappPurchase.bridgeScript.contains("String(payload)"), "bridge forwards binding")
 for bad in ["", "a&b=c", "x y", "../x", "پکیج", String(repeating: "a", count: 65)] {
     expect(SibappPurchase.purchaseURL(package: bad) == nil, "rejects package \(bad)")
 }

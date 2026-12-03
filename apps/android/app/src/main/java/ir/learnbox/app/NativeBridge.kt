@@ -35,13 +35,19 @@ class LearnBoxNativeBridge(private val activity: MainActivity) {
      * user interacts with.
      */
     @JavascriptInterface
-    fun requestPurchase(sku: String): String {
+    fun requestPurchase(sku: String, developerPayload: String?): String {
         val bridge = billingBridge ?: return PurchaseBridgeLogic.unavailable()
+        // A bound purchase never falls back to an unbound billing flow.
+        if (developerPayload != null && !developerPayload.matches(Regex("[0-9a-f]{64}")))
+            return """{"status":"error","reason":"invalid_payload"}"""
         activity.runOnUiThread {
-            bridge.launchPurchase(sku) { resultJson -> activity.deliverPurchaseResult(resultJson) }
+            bridge.launchPurchase(sku, developerPayload) { resultJson -> activity.deliverPurchaseResult(resultJson) }
         }
         return """{"status":"pending","channel":"${BuildConfig.STORE_CHANNEL}"}"""
     }
+
+    @JavascriptInterface
+    fun requestPurchase(sku: String): String = requestPurchase(sku, null)
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?): Boolean =
         billingBridge?.onActivityResult(requestCode, resultCode, data) ?: false

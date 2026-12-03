@@ -4,6 +4,14 @@
 
 ## Active work
 
+**Native Bazaar/Sibapp binding follow-up — partial, dormant.** Migration 0078 adds hashed
+single-use account binding for opt-in permanent-pack initiation; the default-off flag preserves
+old clients. PostgreSQL replay/wrong-account/expiry tests and iOS Foundation checks passed.
+Native subscription SKU settlement and reconciliation are NOT implemented here; provider-verified
+Sibapp payload/expiry and Bazaar renewal-token behavior remain external gates. No flags enabled,
+provider calls, live migration, or deployment. Android Gradle compile is blocked locally by the
+missing Android SDK.
+
 **Isolated subscription checkout — dormant implementation in PR #618 (2026-12-03).** Branch
 `feat/subscription-isolated-checkout` now includes isolated OTP/session routes (migration 0077
 adds a separate checkout OTP purpose without breaking old `sign_in` clients), checkout logout

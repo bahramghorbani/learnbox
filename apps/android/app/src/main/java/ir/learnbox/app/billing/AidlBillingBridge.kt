@@ -51,6 +51,7 @@ class AidlBillingBridge(
     private var service: IInAppBillingService? = null
     private var bound = false
     private var pendingSku: String? = null
+    private var pendingPayload: String? = null
     private var pendingCallback: ((String) -> Unit)? = null
     private var pendingAfterConnect: (() -> Unit)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -100,14 +101,15 @@ class AidlBillingBridge(
         mainHandler.postDelayed(connectTimeout, CONNECT_TIMEOUT_MS)
     }
 
-    override fun launchPurchase(sku: String, onResult: (String) -> Unit) {
+    override fun launchPurchase(sku: String, developerPayload: String?, onResult: (String) -> Unit) {
         pendingSku = sku
+        pendingPayload = developerPayload
         pendingCallback = onResult
         ensureConnected {
             val svc = service ?: return@ensureConnected failPending("store_unavailable")
-            if (store.modernBuyIntent && launchModernBuyIntent(svc, sku)) return@ensureConnected
+            if (store.modernBuyIntent && launchModernBuyIntent(svc, sku, developerPayload)) return@ensureConnected
             val buyIntentBundle = runCatching {
-                svc.getBuyIntent(API_VERSION, activity.packageName, sku, "inapp", null)
+                svc.getBuyIntent(API_VERSION, activity.packageName, sku, "inapp", developerPayload)
             }.getOrNull() ?: return@ensureConnected failPending("buy_intent_call_failed")
 
             val responseCode = buyIntentBundle.getInt("RESPONSE_CODE", -1)
@@ -130,14 +132,14 @@ class AidlBillingBridge(
 
     /** Bazaar's getBuyIntentV3/V2 path (same order as Poolakey). Returns false only when the store
      * offers neither, so the caller falls back to the legacy PendingIntent. */
-    private fun launchModernBuyIntent(svc: IInAppBillingService, sku: String): Boolean {
+    private fun launchModernBuyIntent(svc: IInAppBillingService, sku: String, developerPayload: String?): Boolean {
         val config = runCatching { svc.getPurchaseConfig(API_VERSION) }.getOrNull()
         val bundle = when {
             config?.getBoolean("INTENT_V3_SUPPORT") == true -> runCatching {
-                svc.getBuyIntentV3(API_VERSION, activity.packageName, sku, null, Bundle())
+                svc.getBuyIntentV3(API_VERSION, activity.packageName, sku, developerPayload, Bundle())
             }.getOrNull()
             config?.getBoolean("INTENT_V2_SUPPORT") == true -> runCatching {
-                svc.getBuyIntentV2(API_VERSION, activity.packageName, sku, "inapp", null)
+                svc.getBuyIntentV2(API_VERSION, activity.packageName, sku, "inapp", developerPayload)
             }.getOrNull()
             else -> return false
         } ?: run { failPending("buy_intent_call_failed"); return true }

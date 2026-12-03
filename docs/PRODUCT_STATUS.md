@@ -12,6 +12,18 @@
 - **Planned:** approved direction, not implemented as a release feature.
 - **Out of scope:** not part of the current product release.
 
+## Native binding checkpoint (unmerged; subscription sales still blocked)
+
+Migration 0078 and guarded Bazaar/Sibapp permanent-pack initiation now support a hashed,
+short-lived, single-use account-binding payload. The binding flag is default-off for old
+permanent-pack clients; a receipt that used a bound nonce cannot fall back to the legacy path.
+Synthetic PostgreSQL binding/replay/expiry/wrong-account tests run locally. This does not
+implement native subscriptions: subscription SKU mapping, provider-reported expiry settlement,
+refund/reconciliation, and provider lifecycle/device proof remain pending. Bazaar renewal-token
+status lookup is an unresolved provider-doc conflict; no entitlement may depend on it.
+Sibapp provider-verified payload echo remains unproven, so the binding flag must stay off.
+No live migration, provider call, sale, deploy, tag, or activation occurred.
+
 ## Isolated subscription checkout — 2026-12-03 (unmerged PR #618, dormant/partial)
 
 - Owner-approved isolated checkout host has repository-only OTP/session, offer, callback and

@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { Pool } from 'pg';
 
 import { readPurchasablePack, type PurchaseDenialReason } from './store-purchase';
@@ -64,7 +65,8 @@ export type StoreIabVerifyOutcome =
   | { status: 'pack_denied'; reason: PurchaseDenialReason }
   | { status: 'not_paid' }
   /** Could not reach the store or read its answer. Real outcome unknown — do not grant. */
-  | { status: 'provider_error' };
+  | { status: 'provider_error' }
+  | { status: 'invalid_binding' };
 
 export type StoreIabDependencies = {
   pool: Pick<Pool, 'query' | 'connect'>;
@@ -74,6 +76,25 @@ export type StoreIabDependencies = {
 };
 
 type StoreSkuMapping = { packId: string; syncedPriceTomans?: number };
+
+const bindingHash = (nonce: string) => createHash('sha256').update(nonce).digest('hex');
+
+/** A fresh nonce is returned once; only its digest persists, scoped to learner, store and SKU. */
+export async function createNativePurchaseBinding(
+  pool: Pick<Pool, 'query'>,
+  userId: string,
+  provider: StoreIabProvider,
+  sku: string,
+): Promise<string> {
+  if (provider === 'myket') throw new Error('Myket binding not supported');
+  const nonce = randomBytes(32).toString('hex');
+  await pool.query(
+    `INSERT INTO native_purchase_bindings(nonce_hash,user_id,provider,sku,expires_at)
+     VALUES($1,$2::uuid,$3::billing_provider,$4,clock_timestamp()+interval '10 minutes')`,
+    [bindingHash(nonce), userId, provider, sku],
+  );
+  return nonce;
+}
 
 /** Resolves the only SKU native code may launch for this learner and offered pack. */
 export async function readPurchasableIabSku(
@@ -119,18 +140,51 @@ async function resolvePackMapping(
 
 export async function verifyStoreIabPurchase(
   { pool, verifier, skuToPackId }: StoreIabDependencies,
-  input: { userId: string; provider: StoreIabProvider; sku: string; purchaseToken: string },
+  input: {
+    userId: string;
+    provider: StoreIabProvider;
+    sku: string;
+    purchaseToken: string;
+    developerPayload?: string;
+  },
 ): Promise<StoreIabVerifyOutcome> {
   if (!input.sku || !input.purchaseToken) return { status: 'unknown_sku' };
+  const requiresBinding =
+    input.provider !== 'myket' &&
+    (process.env.LEARNBOX_NATIVE_PACK_BINDING_REQUIRED === 'true' || !!input.developerPayload);
+  if (
+    requiresBinding &&
+    (!input.developerPayload || !/^[0-9a-f]{64}$/.test(input.developerPayload))
+  )
+    return { status: 'invalid_binding' };
 
   const mapping = await resolvePackMapping(pool, input.provider, input.sku, skuToPackId);
   if (!mapping) return { status: 'unknown_sku' };
 
-  const existing = await pool.query<{ id: string }>(
-    `SELECT id FROM purchase_events WHERE provider = $1::billing_provider AND provider_purchase_id = $2`,
+  const existing = await pool.query<{
+    id: string;
+    user_id: string;
+    pack_id: string;
+    native_binding_hash: string | null;
+  }>(
+    `SELECT id,user_id,pack_id,native_binding_hash FROM purchase_events WHERE provider = $1::billing_provider AND provider_purchase_id = $2`,
     [input.provider, input.purchaseToken],
   );
-  if (existing.rows[0]) return { status: 'already_processed', purchaseId: existing.rows[0].id };
+  if (existing.rows[0])
+    return !requiresBinding &&
+      existing.rows[0].native_binding_hash === null &&
+      existing.rows[0].user_id === input.userId &&
+      existing.rows[0].pack_id === mapping.packId
+      ? { status: 'already_processed', purchaseId: existing.rows[0].id }
+      : { status: 'invalid_binding' };
+  if (requiresBinding) {
+    const valid = await pool.query(
+      `SELECT 1 FROM native_purchase_bindings WHERE nonce_hash=$1 AND user_id=$2::uuid
+       AND provider=$3::billing_provider AND sku=$4 AND consumed_at IS NULL AND expires_at>clock_timestamp()`,
+      [bindingHash(input.developerPayload!), input.userId, input.provider, input.sku],
+    );
+    if (!valid.rows[0]) return { status: 'invalid_binding' };
+  }
 
   const pack = await readPurchasablePack(pool, input.userId, mapping.packId);
   if (!pack.ok) return { status: 'pack_denied', reason: pack.reason };
@@ -144,10 +198,25 @@ export async function verifyStoreIabPurchase(
   const receipt = await verifier({ sku: input.sku, purchaseToken: input.purchaseToken });
   if (receipt.status === 'error') return { status: 'provider_error' };
   if (receipt.status !== 'paid') return { status: 'not_paid' };
+  // Only the provider's verified echo can bind a receipt; the client's copy is never evidence.
+  if (requiresBinding && receipt.developerPayload !== input.developerPayload)
+    return { status: 'invalid_binding' };
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    if (requiresBinding) {
+      const consumed = await client.query(
+        `UPDATE native_purchase_bindings SET consumed_at=clock_timestamp()
+         WHERE nonce_hash=$1 AND user_id=$2::uuid AND provider=$3::billing_provider AND sku=$4
+           AND consumed_at IS NULL AND expires_at>clock_timestamp() RETURNING nonce_hash`,
+        [bindingHash(input.developerPayload!), input.userId, input.provider, input.sku],
+      );
+      if (!consumed.rows[0]) {
+        await client.query('ROLLBACK');
+        return { status: 'invalid_binding' };
+      }
+    }
 
     const order = await client.query<{ id: string }>(
       `INSERT INTO purchase_orders (user_id, pack_id, channel, environment, amount_tomans, pack_display_name, status)
@@ -159,20 +228,38 @@ export async function verifyStoreIabPurchase(
 
     // No RIAL amount to echo: the store's verify API returns purchase state only, never a price.
     const event = await client.query<{ id: string }>(
-      `INSERT INTO purchase_events (user_id, provider, environment, provider_purchase_id, pack_id, order_id, amount_tomans, status)
-       VALUES ($1::uuid, $2::billing_provider, 'production', $3, $4, $5, $6, 'verified')
+      `INSERT INTO purchase_events (user_id, provider, environment, provider_purchase_id, pack_id, order_id, amount_tomans, status, native_binding_hash)
+       VALUES ($1::uuid, $2::billing_provider, 'production', $3, $4, $5, $6, 'verified', $7)
        ON CONFLICT (provider, provider_purchase_id) DO NOTHING
        RETURNING id`,
-      [input.userId, input.provider, input.purchaseToken, packId, orderId, pack.amountTomans],
+      [
+        input.userId,
+        input.provider,
+        input.purchaseToken,
+        packId,
+        orderId,
+        pack.amountTomans,
+        requiresBinding ? bindingHash(input.developerPayload!) : null,
+      ],
     );
     if (!event.rows[0]) {
       // Lost the race to a concurrent call with the same token: let that one own the grant.
       await client.query('ROLLBACK');
-      const row = await pool.query<{ id: string }>(
-        `SELECT id FROM purchase_events WHERE provider = $1::billing_provider AND provider_purchase_id = $2`,
+      const row = await pool.query<{
+        id: string;
+        user_id: string;
+        pack_id: string;
+        native_binding_hash: string | null;
+      }>(
+        `SELECT id,user_id,pack_id,native_binding_hash FROM purchase_events WHERE provider = $1::billing_provider AND provider_purchase_id = $2`,
         [input.provider, input.purchaseToken],
       );
-      return { status: 'already_processed', purchaseId: row.rows[0]?.id ?? orderId };
+      return !requiresBinding &&
+        row.rows[0]?.native_binding_hash === null &&
+        row.rows[0]?.user_id === input.userId &&
+        row.rows[0]?.pack_id === packId
+        ? { status: 'already_processed', purchaseId: row.rows[0].id }
+        : { status: 'invalid_binding' };
     }
     const eventId = event.rows[0].id;
 

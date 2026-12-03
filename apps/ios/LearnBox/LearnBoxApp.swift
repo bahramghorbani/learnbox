@@ -51,9 +51,10 @@ final class WebShell: NSObject, ObservableObject, WKScriptMessageHandler, WKNavi
         guard message.frameInfo.isMainFrame,
               message.frameInfo.securityOrigin.protocol == "https",
               message.frameInfo.securityOrigin.host == SibappPurchase.appHost,
-              let sku = message.body as? String
-        else { return }
-        guard let url = SibappPurchase.purchaseURL(package: sku) else {
+              let values = message.body as? [String], values.count == 2 else { return }
+        let sku = values[0]
+        let payload = values[1].isEmpty ? nil : values[1]
+        guard let url = SibappPurchase.purchaseURL(package: sku, developerPayload: payload) else {
             return deliver(SibappPurchase.resultJSON(status: "error", sku: sku))
         }
         pendingSku = sku

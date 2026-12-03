@@ -74,14 +74,24 @@ export function createBazaarVerifier(
           cachedToken = null;
           continue;
         }
-        const body = (await response.json()) as { purchaseState?: unknown; error?: unknown };
+        const body = (await response.json()) as {
+          purchaseState?: unknown;
+          error?: unknown;
+          developerPayload?: unknown;
+        };
         // Only a 404 `not_found` means "no such purchase"; any other 404 (e.g. an unknown product)
         // is a configuration problem and must stay an error, never a definitive non-payment.
         if (response.status === 404) {
           return body.error === 'not_found' ? { status: 'not_paid' } : { status: 'error' };
         }
         if (!response.ok) return { status: 'error' };
-        if (body.purchaseState === purchaseStatePaid) return { status: 'paid' };
+        if (body.purchaseState === purchaseStatePaid)
+          return {
+            status: 'paid',
+            ...(typeof body.developerPayload === 'string'
+              ? { developerPayload: body.developerPayload }
+              : {}),
+          };
         if (body.purchaseState === purchaseStateRefunded) return { status: 'not_paid' };
         return { status: 'error' };
       }
