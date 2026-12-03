@@ -107,6 +107,16 @@ export function readCheckoutSession(request: Request, now = Date.now()): Checkou
   }
 }
 
+export function renewCheckoutSession(session: CheckoutSession, now = Date.now()): string | null {
+  const secret = checkoutSessionSecret();
+  if (!secret) throw new Error('LEARNBOX_CHECKOUT_SESSION_SECRET is not configured.');
+  const current = Math.floor(now / 1000);
+  if (session.issuedAt + absoluteSessionLifetimeSeconds <= current) return null;
+  const expiresAt = expiry(session.issuedAt, current);
+  if (expiresAt <= session.expiresAt) return null;
+  return encode({ ...session, scope: 'checkout', expiresAt }, secret);
+}
+
 export function checkoutSessionCookie(token: string, session?: CheckoutSession, now = Date.now()) {
   const maxAge = session
     ? Math.max(0, session.expiresAt - Math.floor(now / 1000))
