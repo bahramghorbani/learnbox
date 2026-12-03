@@ -170,6 +170,21 @@ export async function verifyNativeSubscription(
     expires - starts !== mapping.duration_days * 86400000
   )
     return 'invalid_term';
+  const processedAfterRace = async (): Promise<Outcome> => {
+    const settled = await pool.query(
+      `SELECT 1 FROM purchase_events WHERE provider=$1::billing_provider AND provider_purchase_id=$2
+       AND user_id=$3::uuid AND subscription_price_version_id=$4 AND native_binding_hash=$5
+       AND status='verified'`,
+      [
+        input.provider,
+        input.purchaseToken,
+        input.userId,
+        mapping.id,
+        digest(input.developerPayload),
+      ],
+    );
+    return settled.rows[0] ? 'already_processed' : 'invalid_binding';
+  };
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -201,7 +216,7 @@ export async function verifyNativeSubscription(
     );
     if (!binding.rows[0]) {
       await client.query('ROLLBACK');
-      return 'invalid_binding';
+      return processedAfterRace();
     }
     const order = (
       await client.query<{ id: string }>(
@@ -241,7 +256,7 @@ export async function verifyNativeSubscription(
     ).rows[0];
     if (!event) {
       await client.query('ROLLBACK');
-      return 'invalid_binding';
+      return processedAfterRace();
     }
     if (!overlap)
       await client.query(

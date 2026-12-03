@@ -136,6 +136,51 @@ suite('native subscription settlement (isolated PostgreSQL, synthetic verified r
       (await pool.query('SELECT 1 FROM user_packs WHERE user_id=$1', [alice])).rows,
     ).toHaveLength(0);
   });
+  it('returns already_processed for concurrent verifies of the same token and nonce', async () => {
+    const offer = (await initiateNativeSubscription(pool, alice, 'cafe_bazaar', 180))!;
+    const token = 'same-token-concurrent';
+    let entered = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const verifier = async (): Promise<StoreIabReceiptOutcome> => {
+      if (++entered === 2) release();
+      await gate;
+      return {
+        status: 'paid',
+        developerPayload: offer.developerPayload,
+        startsAt: starts,
+        expiresAt: expiry(180),
+      };
+    };
+    const input = {
+      userId: alice,
+      provider: 'cafe_bazaar' as const,
+      sku: offer.sku,
+      purchaseToken: token,
+      developerPayload: offer.developerPayload,
+    };
+    expect(
+      (
+        await Promise.all([
+          verifyNativeSubscription(pool, verifier, input),
+          verifyNativeSubscription(pool, verifier, input),
+        ])
+      ).sort(),
+    ).toEqual(['already_processed', 'verified']);
+    expect(
+      (
+        await pool.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM purchase_events WHERE provider_purchase_id=$1`,
+          [token],
+        )
+      ).rows[0].n,
+    ).toBe(1);
+    expect(
+      await verify('cafe_bazaar', alice, offer.sku, token, offer.developerPayload, {
+        status: 'refunded',
+      }),
+    ).toBe('refunded');
+  });
   it('settles an independent 365-day Sibapp token and refuses a wrong package', async () => {
     const offer = (await initiateNativeSubscription(pool, bob, 'sibapp', 365))!;
     expect(
