@@ -17,9 +17,11 @@
 Migration 0078 and guarded Bazaar/Sibapp permanent-pack initiation now support a hashed,
 short-lived, single-use account-binding payload. The binding flag is default-off for old
 permanent-pack clients; a receipt that used a bound nonce cannot fall back to the legacy path.
-Synthetic PostgreSQL binding/replay/expiry/wrong-account tests run locally. This does not
-implement native subscriptions: subscription SKU mapping, provider-reported expiry settlement,
-refund/reconciliation, and provider lifecycle/device proof remain pending. Bazaar renewal-token
+Synthetic PostgreSQL binding/replay/expiry/wrong-account tests run locally. Migrations 0079-0080
+and default-off native subscription routes now add provider-scoped SKU mapping (no catalog rows
+seeded), provider-verified settlement with exact 180/365-day terms, refund timeline and bounded
+reconciliation, covered by synthetic PostgreSQL tests and two independent PASS reviews. Provider
+lifecycle, real-purchase and device proof remain pending external gates. Bazaar renewal-token
 status lookup is an unresolved provider-doc conflict; no entitlement may depend on it.
 Sibapp provider-verified payload echo remains unproven, so the binding flag must stay off.
 No live migration, provider call, sale, deploy, tag, or activation occurred.
