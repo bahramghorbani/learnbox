@@ -8,8 +8,10 @@
 `feat/subscription-isolated-checkout` now includes isolated OTP/session routes, checkout logout
 with server-side revocation, bounded sliding renewal, a checkout-host-only Persian OTP/offers
 page, and a checkout-host subscription callback return with a non-committal result screen.
-Focused route/UI tests pass with synthetic inputs; DB-backed callback/purchase tests are skipped
-locally without Postgres. ADR 0019's `subscriptionCheckoutChannelVerified()` remains
+Focused route/UI tests pass with synthetic inputs; `pnpm check` passed formatting, lint,
+typecheck, 76-migration validation and the Website suite (1232 passed, 444 skipped), then
+stopped at the Admin m16 DB integration suite because local Postgres refused connections on
+port 5432. DB-backed callback/purchase tests were skipped without Postgres. ADR 0019's `subscriptionCheckoutChannelVerified()` remains
 unconditionally false: no subscription offers are exposed and no HTTP sale can start. No
 Production, provider, DNS/TLS, store or migration action was taken.
 

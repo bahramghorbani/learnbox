@@ -56,7 +56,7 @@ describe('checkout logout', () => {
   });
 
   it('clears an absent session repeatedly without database access', async () => {
-    for (const _ of [1, 2]) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       const response = await POST(request());
       expect(response.status).toBe(204);
       expect(response.headers.get('set-cookie')).toContain(
@@ -70,7 +70,8 @@ describe('checkout logout', () => {
   it('revokes the exact session id and is safe to repeat', async () => {
     const cookie = `${checkoutSessionCookieName}=${createCheckoutSession('checkout-user')}`;
     const session = readCheckoutSession(request(cookie));
-    for (const _ of [1, 2]) expect((await POST(request(cookie))).status).toBe(204);
+    for (let attempt = 0; attempt < 2; attempt++)
+      expect((await POST(request(cookie))).status).toBe(204);
     expect(mocks.query).toHaveBeenCalledTimes(2);
     expect(mocks.query.mock.calls[0][0]).toContain('ON CONFLICT (session_id) DO NOTHING');
     expect(mocks.query.mock.calls[0][1][0]).toBe(session?.sessionId);
