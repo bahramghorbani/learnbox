@@ -40,6 +40,31 @@ gateway even when every sales flag is true and the client claims `web`.
 - Owner approval remains necessary for live migrations, paid tests, external SKUs, deployment,
   activation and release. A merge or green CI does not remove any exit condition.
 
+## Pre-implementation acceptance contract
+
+The interlock stays unconditional `false` until a separately reviewed implementation proves every
+item below. This is a release gate, not a feature flag or a request to select a host today.
+
+1. **Attacker model:** an authenticated browser and every supported already-distributed native
+   WebView may share the learner-origin cookie. A forged User-Agent, client channel header or
+   `LearnBoxNative` bridge must not authorize checkout.
+2. **Checkout isolation:** a checkout session must be host-scoped and unusable from the learner
+   origin. Direct mutation from the learner origin, CORS/fetch attempts and callback-origin
+   confusion must fail before database or provider construction.
+3. **Shipped-client evidence:** inventory every supported distributed Android and iOS artifact,
+   including signed iOS `webcredentials` entitlements and host association files where applicable.
+   Source-only navigation changes do not prove already-published clients are excluded.
+4. **Negative proof:** the real boundary suite must retain its all-flags-on, forged-client tests;
+   the checkout implementation must add browser-success and native-WebView-denial tests without
+   mocking the boundary.
+5. **Operational proof:** the deployment, native rollout and rollback plan must identify the
+   checkout host, callback origin, supported client versions and how an old client is prevented
+   from using the checkout flow.
+
+No domain, cookie, native behavior, flag or endpoint may be enabled merely because one acceptance
+item is complete. The interlock changes only after the complete evidence set is reviewed alongside
+separate approval for live payment and release actions.
+
 ## Rollback
 
 Keep new sales off. Retain the additive ledger and paid rights/evidence; do not roll back by deleting
