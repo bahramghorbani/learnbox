@@ -284,4 +284,33 @@ suite('native subscription settlement (isolated PostgreSQL, synthetic verified r
       }),
     ).toEqual({ checked: 0, revoked: 0 });
   });
+  it('retries an active subscription after more than five inconclusive/provider-error checks', async () => {
+    const offer = (await initiateNativeSubscription(pool, bob, 'sibapp', 365))!;
+    const token = 'retry-after-five';
+    expect(await verify('sibapp', bob, offer.sku, token, offer.developerPayload)).toBe('verified');
+    for (let attempt = 0; attempt < 6; attempt++) {
+      expect(
+        await reconcileNativeSubscriptions(pool, {
+          sibapp: async () => (attempt % 2 ? { status: 'not_paid' } : { status: 'error' }),
+        }),
+      ).toEqual({ checked: 1, revoked: 0 });
+      await pool.query(
+        `UPDATE purchase_events SET last_checked_at=now()-interval '11 minutes' WHERE provider_purchase_id=$1`,
+        [token],
+      );
+    }
+    expect(
+      await reconcileNativeSubscriptions(pool, {
+        sibapp: async () => ({ status: 'refunded' }),
+      }),
+    ).toEqual({ checked: 1, revoked: 1 });
+    const event = await pool.query<{ status: string; check_count: number; revoked: boolean }>(
+      `SELECT pe.status,pe.check_count,sar.period_id IS NOT NULL AS revoked FROM purchase_events pe
+       JOIN subscription_access_periods sap ON sap.source_purchase_event_id=pe.id
+       LEFT JOIN subscription_access_revocations sar ON sar.period_id=sap.id
+       WHERE pe.provider_purchase_id=$1`,
+      [token],
+    );
+    expect(event.rows[0]).toEqual({ status: 'refunded', check_count: 7, revoked: true });
+  });
 });

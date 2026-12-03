@@ -300,7 +300,7 @@ export async function reconcileNativeSubscriptions(
      LEFT JOIN subscription_access_revocations sar ON sar.period_id=sap.id
      WHERE pe.provider IN ('cafe_bazaar','sibapp') AND pe.status='verified'
        AND sap.expires_at>clock_timestamp() AND sar.period_id IS NULL
-       AND pe.check_count<5 AND COALESCE(pe.last_checked_at,'-infinity')<now()-interval '10 minutes'
+       AND COALESCE(pe.last_checked_at,'-infinity')<now()-interval '10 minutes'
      ORDER BY pe.created_at,pe.id LIMIT $1`,
     [Math.min(Math.max(Number.isSafeInteger(limit) ? limit : 25, 1), 100)],
   );
@@ -319,7 +319,7 @@ export async function reconcileNativeSubscriptions(
         `UPDATE purchase_events SET last_checked_at=clock_timestamp(),check_count=check_count+1,
            status=CASE WHEN $2 THEN 'refunded'::purchase_status ELSE status END,
            updated_at=clock_timestamp()
-         WHERE id=$1 AND status='verified' AND check_count<5
+         WHERE id=$1 AND status='verified'
            AND COALESCE(last_checked_at,'-infinity')<now()-interval '10 minutes' RETURNING id,order_id`,
         [row.id, receipt.status === 'refunded'],
       );
