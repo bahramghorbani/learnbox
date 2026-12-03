@@ -14,6 +14,13 @@ expect(SibappPurchase.purchaseId(from: URL(string: "evil://?purchase_id=P1")!) =
 expect(SibappPurchase.purchaseId(from: URL(string: "learnbox://?purchase_id=a%27)%3Balert(1)")!) == nil, "unsafe id rejected")
 expect(SibappPurchase.purchaseId(from: URL(string: "learnbox://")!) == nil, "missing id")
 
+expect(WebShellNavigation.staysInLearnerWebView(URL(string: "https://app.learnboxapp.com/store")!), "keeps learner host")
+expect(WebShellNavigation.staysInLearnerWebView(URL(string: "HTTPS://APP.LEARNBOXAPP.COM:443/store")!), "keeps canonical HTTPS port")
+expect(WebShellNavigation.staysInLearnerWebView(URL(string: "about:blank")!), "keeps offline document")
+for external in ["https://checkout.learnboxapp.com", "https://app.learnboxapp.com:444", "https://evil.example"] {
+    expect(!WebShellNavigation.staysInLearnerWebView(URL(string: external)!), "opens \(external) outside")
+}
+
 let json = SibappPurchase.resultJSON(status: "succeeded", sku: pkg, purchaseToken: "P1")
 let obj = try! JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: String]
 expect(obj == ["status": "succeeded", "channel": "ios_sibapp", "sku": pkg, "purchaseToken": "P1"], "result JSON")

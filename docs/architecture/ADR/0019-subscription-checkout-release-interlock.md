@@ -27,9 +27,12 @@ gateway even when every sales flag is true and the client claims `web`.
 
 - The web subscription flow is not sellable in this checkpoint; the feature remains partial.
 - Do not use a client-supplied header, inferred User-Agent, or a new `VERIFIED=true` flag as a fix.
+- New Android/iOS source releases restrict top-level WebView navigation to the exact learner app
+  origin and hand other URLs to the system browser. This is defense-in-depth for a future native
+  rollout; it neither proves the behavior of already-deployed clients nor authorizes checkout.
 - Before removing the interlock, separately design and review a trusted channel/session boundary
-  or genuine web-only checkout isolation, including native navigation, cookies and all deployed
-  client versions. No domain/deployment/identity change is selected or performed by this ADR.
+  or genuine web-only checkout isolation, including checkout-host cookies and all deployed client
+  versions. No domain/deployment/identity change is selected or performed by this ADR.
 - Provider-confirmed native subscription contracts must establish exact duration, historical
   renewal prices, restore, cancellation, expiry, refund/revocation and authoritative updates.
 - Retained deleted-account attempts still need an operational reconciliation/support path;

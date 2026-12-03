@@ -87,11 +87,11 @@ final class WebShell: NSObject, ObservableObject, WKScriptMessageHandler, WKNavi
         guard let url = action.request.url, action.targetFrame?.isMainFrame != false else {
             return decisionHandler(.allow)
         }
-        let host = url.host?.lowercased() ?? ""
-        let ours = url.scheme == "https" && (host == "learnboxapp.com" || host.hasSuffix(".learnboxapp.com"))
-        if ours || url.scheme == "about" { return decisionHandler(.allow) }
-        UIApplication.shared.open(url)
-        decisionHandler(.cancel)
+        guard WebShellNavigation.staysInLearnerWebView(url) else {
+            UIApplication.shared.open(url)
+            return decisionHandler(.cancel)
+        }
+        decisionHandler(.allow)
     }
 
     /// target=_blank links: no popups, hand them to the policy above.

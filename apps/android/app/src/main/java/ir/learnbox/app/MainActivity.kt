@@ -2,6 +2,7 @@ package ir.learnbox.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -75,6 +76,18 @@ class MainActivity : Activity() {
         cookieManager.setAcceptThirdPartyCookies(webView, true)
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest): Boolean {
+                if (!request.isForMainFrame || WebNavigationPolicy.staysInLearnerWebView(request.url.toString())) {
+                    return false
+                }
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                } catch (error: ActivityNotFoundException) {
+                    Log.e("LearnBoxWebView", "No system handler for ${request.url}", error)
+                }
+                return true
+            }
+
             override fun onReceivedError(
                 view: WebView?,
                 errorCode: Int,

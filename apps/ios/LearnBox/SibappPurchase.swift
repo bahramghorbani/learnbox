@@ -1,5 +1,15 @@
 import Foundation
 
+enum WebShellNavigation {
+    static func staysInLearnerWebView(_ url: URL) -> Bool {
+        if url.scheme?.caseInsensitiveCompare("about") == .orderedSame { return true }
+        return url.scheme?.caseInsensitiveCompare("https") == .orderedSame
+            && url.host?.caseInsensitiveCompare(SibappPurchase.appHost) == .orderedSame
+            && url.user == nil
+            && (url.port == nil || url.port == 443)
+    }
+}
+
 /// Pure Sibapp purchase logic (Foundation only) so `apps/ios/check.sh` can run it with plain
 /// `swiftc`, no simulator. Mirrors Android's NativeBridge.kt contract: the page calls
 /// `LearnBoxNative.requestPurchase(sku)`, gets `pending` back at once, and the final result
