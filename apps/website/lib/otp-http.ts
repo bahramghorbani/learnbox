@@ -2,7 +2,7 @@ import { guardMutation } from './mutation-guard';
 import { inactivityWindowSeconds } from './server-session';
 import type { WebLearnerIdentityOutcome } from './web-identity';
 
-type OtpPurpose = 'sign_in';
+type OtpPurpose = 'sign_in' | 'checkout_sign_in';
 
 type RequestChallengeInput = {
   phoneE164: string;
@@ -38,6 +38,9 @@ export type OtpHttpDependencies = {
   verifyChallenge(input: VerifyChallengeInput): Promise<VerifyChallengeOutcome>;
   resolveSessionSubject(input: ResolveSessionSubjectInput): Promise<WebLearnerIdentityOutcome>;
   createSession(subject: string): string;
+  purpose?: OtpPurpose;
+  serializeSessionCookie?(token: string, request: Request): string;
+  guardMutation?(request: Request): Response | null;
 };
 
 const jsonHeaders = {
@@ -49,7 +52,9 @@ export async function handleOtpRequest(
   request: Request,
   dependencies: OtpHttpDependencies,
 ): Promise<Response> {
-  const rejected = guardMutation(request, { method: 'POST' });
+  const rejected = dependencies.guardMutation
+    ? dependencies.guardMutation(request)
+    : guardMutation(request, { method: 'POST' });
   if (rejected) return rejected;
 
   const body = await readJsonObject(request);
@@ -61,7 +66,7 @@ export async function handleOtpRequest(
     const outcome = await dependencies.requestChallenge({
       phoneE164,
       clientIpHash: dependencies.hashClientIp(clientIp),
-      purpose: 'sign_in',
+      purpose: dependencies.purpose ?? 'sign_in',
     });
     if (outcome.status === 'rate_limited') {
       return jsonResponse({ error: 'request_limited' }, 429, {
@@ -85,7 +90,9 @@ export async function handleOtpVerification(
   request: Request,
   dependencies: OtpHttpDependencies,
 ): Promise<Response> {
-  const rejected = guardMutation(request, { method: 'POST' });
+  const rejected = dependencies.guardMutation
+    ? dependencies.guardMutation(request)
+    : guardMutation(request, { method: 'POST' });
   if (rejected) return rejected;
 
   const body = await readJsonObject(request);
@@ -97,7 +104,11 @@ export async function handleOtpVerification(
   }
 
   try {
-    const outcome = await dependencies.verifyChallenge({ challengeId, code, purpose: 'sign_in' });
+    const outcome = await dependencies.verifyChallenge({
+      challengeId,
+      code,
+      purpose: dependencies.purpose ?? 'sign_in',
+    });
     if (outcome.status !== 'verified') {
       return jsonResponse({ error: 'verification_failed' }, 400);
     }
@@ -113,7 +124,10 @@ export async function handleOtpVerification(
     if (identity.status === 'suspended') return jsonResponse({ error: 'account_suspended' }, 403);
     if (identity.status !== 'ok') return jsonResponse({ error: 'verification_failed' }, 400);
 
-    const cookie = serializeSessionCookie(dependencies.createSession(identity.userId), request);
+    const token = dependencies.createSession(identity.userId);
+    const cookie = dependencies.serializeSessionCookie
+      ? dependencies.serializeSessionCookie(token, request)
+      : serializeSessionCookie(token, request);
     return new Response(null, {
       status: 204,
       headers: { 'cache-control': 'no-store', 'set-cookie': cookie },

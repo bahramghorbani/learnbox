@@ -100,7 +100,7 @@ suite('deployed application version against the expanded schema', () => {
       await root?.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => undefined);
     }
     await root?.end();
-  });
+  }, 180_000);
 
   it('keeps every table the deployed version reads', async () => {
     const before = await deployed.query<{ table_name: string }>(
@@ -277,7 +277,8 @@ suite('deployed application version against the expanded schema', () => {
       `SELECT count(*)::int AS n FROM information_schema.tables
         WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
     );
-    // +25 (includes 0073 subscription periods/revocations): 0039 adds purchase_orders and purchase_order_events; 0040 adds pack-media jobs/items;
+    // +27 (including 0078's native_purchase_bindings and 0079's native_subscription_catalog):
+    // 0039 adds purchase_orders and purchase_order_events; 0040 adds pack-media jobs/items;
     // 0045 adds splash_media_objects (database-backed splash storage, no Blob token needed); 0046
     // adds push_subscriptions (daily review-reminder push notification, LB-B19); 0052 adds
     // store_iab_catalog_items for provider SKU mappings; 0053 adds learner_daily_preferences; and
@@ -288,6 +289,6 @@ suite('deployed application version against the expanded schema', () => {
     // admin_otp_challenges and admin_otp_request_events (phone+SMS.ir login, additive alongside
     // the existing Passkey flow, nothing dropped or renamed). 0070 adds support_tickets.
     // 0072 adds immutable subscription_price_versions; no seed, checkout or entitlement change.
-    expect(expandedTables.rows[0].n - deployedTables.rows[0].n).toBe(25);
+    expect(expandedTables.rows[0].n - deployedTables.rows[0].n).toBe(27);
   });
 });

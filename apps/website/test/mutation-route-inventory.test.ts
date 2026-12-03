@@ -98,8 +98,25 @@ const INVENTORY: Record<string, Entry> = {
     category: 'guarded',
     authMarker: 'authenticateLearner(request)',
   },
+  'app/api/checkout/subscriptions/purchase/route.ts': {
+    category: 'guarded',
+    guardIn: 'lib/checkout-boundary.ts',
+  },
+  'app/api/checkout/auth/logout/route.ts': {
+    category: 'guarded',
+    guardIn: 'lib/checkout-boundary.ts',
+  },
   // Native store (Myket/Bazaar) initiation resolves an offered pack to its database-approved SKU before launch.
   'app/api/store/purchase/[store]/initiate/route.ts': {
+    category: 'guarded',
+    authMarker: 'authenticateLearner(request)',
+  },
+  // Dormant native subscription routes: guard first, default-off, learner-authenticated, provider-verified.
+  'app/api/store/subscriptions/native/[store]/initiate/route.ts': {
+    category: 'guarded',
+    authMarker: 'authenticateLearner(request)',
+  },
+  'app/api/store/subscriptions/native/[store]/verify/route.ts': {
     category: 'guarded',
     authMarker: 'authenticateLearner(request)',
   },
@@ -119,6 +136,15 @@ const INVENTORY: Record<string, Entry> = {
   // pre-login and owner-only browser mutations
   'app/api/auth/otp/request/route.ts': { category: 'pre-login', guardIn: 'lib/otp-http.ts' },
   'app/api/auth/otp/verify/route.ts': { category: 'pre-login', guardIn: 'lib/otp-http.ts' },
+  // Checkout OTP uses its own canonical host policy before it can mint a checkout-only cookie.
+  'app/api/checkout/auth/otp/request/route.ts': {
+    category: 'pre-login',
+    guardIn: 'lib/checkout-boundary.ts',
+  },
+  'app/api/checkout/auth/otp/verify/route.ts': {
+    category: 'pre-login',
+    guardIn: 'lib/checkout-boundary.ts',
+  },
   'app/api/auth/invite/check/route.ts': { category: 'pre-login', guardIn: 'lib/alpha-http.ts' },
   'app/api/owner/alpha-invite/route.ts': {
     category: 'pre-login',
@@ -240,6 +266,18 @@ describe('mutation route inventory (LB-B29)', () => {
       .filter((path) => /^\s*['"]use server['"]/m.test(readFileSync(path, 'utf8')))
       .map(rel);
     expect(offenders).toEqual([]);
+  });
+
+  it('checkout purchase guards before checkout authentication and body parsing', () => {
+    const source = read('app/api/checkout/subscriptions/purchase/route.ts');
+    const start = source.indexOf('export async function POST');
+    const guard = source.indexOf('guardCheckoutMutation(request)', start);
+    const auth = source.indexOf('authenticateCheckout(request)', start);
+    const body = source.indexOf('request.json()', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(guard).toBeGreaterThan(start);
+    expect(auth).toBeGreaterThan(guard);
+    expect(body).toBeGreaterThan(auth);
   });
 
   for (const [file, entry] of Object.entries(INVENTORY)) {

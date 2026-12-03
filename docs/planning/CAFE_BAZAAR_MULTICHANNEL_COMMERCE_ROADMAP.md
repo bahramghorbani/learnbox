@@ -4,6 +4,15 @@
 
 **Owner decision recorded:** 2026-10-31. LearnBox will add a Café Bazaar Android distribution channel, use server-side receipt verification, and make Admin transactions and purchases distinguishable by platform. The design must preserve the existing Web/Zarinpal and Myket paths and keep releases traceable in GitHub.
 
+**Later owner decision (2026-12-03):** the "subscription products" exclusion below applied to
+this original Bazaar pack roadmap; the owner has separately authorized dormant Bazaar/Sibapp
+subscription repository implementation under ADR 0019 and the all-pack plan. Native binding
+migration 0078 is a partial checkpoint only. No subscription SKU, expiry settlement or
+reconciliation is operational; Myket subscriptions, paid tests and provider activation remain
+out of scope. Bazaar renewal-token status-lookup semantics conflict between official and
+Postman docs; never depend on that endpoint to derive a renewal term. Sibapp's
+provider-verified payload/expiry fields remain externally unconfirmed.
+
 ## 1. Scope and non-goals
 
 ### In scope

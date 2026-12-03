@@ -7,6 +7,12 @@ import {
   reconcileDeletedPurchaseClaims,
 } from '../../../../../lib/store-purchase';
 import { zarinpalProviderFromEnvironment } from '../../../../../lib/zarinpal-config';
+import { bazaarVerifierFromEnvironment } from '../../../../../lib/bazaar-iab';
+import { sibappVerifierFromEnvironment } from '../../../../../lib/sibapp-iab';
+import {
+  reconcileNativeSubscriptions,
+  nativeSubscriptionEnabled,
+} from '../../../../../lib/store-native-subscription';
 import { requireVerifiedDatabaseTls } from '../../../../../../api/dist/database/migration-runner.js';
 
 export const runtime = 'nodejs';
@@ -39,7 +45,10 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'unauthorized' }, { status: 401, headers });
   }
   const zarinpal = zarinpalProviderFromEnvironment(process.env);
-  if (!zarinpal || !process.env.DATABASE_URL) {
+  const native = nativeSubscriptionEnabled();
+  const bazaar = native ? bazaarVerifierFromEnvironment() : null;
+  const sibapp = native ? sibappVerifierFromEnvironment() : null;
+  if ((!zarinpal && !bazaar && !sibapp) || !process.env.DATABASE_URL) {
     return Response.json({ error: 'unavailable' }, { status: 503, headers });
   }
   const pool = new Pool({
@@ -48,16 +57,30 @@ export async function POST(request: Request): Promise<Response> {
     connectionTimeoutMillis: 5000,
   });
   try {
-    const dependencies = { pool, provider: zarinpal.provider };
-    const live = await reconcilePurchases(dependencies);
+    const live = zarinpal
+      ? await reconcilePurchases({ pool, provider: zarinpal.provider })
+      : { checked: 0, verified: 0 };
+    const nativeCounts =
+      native && (bazaar || sibapp)
+        ? await reconcileNativeSubscriptions(pool, {
+            ...(bazaar ? { cafe_bazaar: bazaar.verifier } : {}),
+            ...(sibapp ? { sibapp: sibapp.verifier } : {}),
+          })
+        : null;
+    const counts = nativeCounts
+      ? { ...live, nativeChecked: nativeCounts.checked, nativeRevoked: nativeCounts.revoked }
+      : live;
     // Separate opt-in keeps existing deployments/old schemas on their established live-only path.
-    if (process.env.LEARNBOX_DELETED_CLAIM_RECONCILE_ENABLED !== 'true')
-      return Response.json(live, { headers });
-    const claims = await reconcileDeletedPurchaseClaims(dependencies, {
-      environment: zarinpal.config.sandbox ? 'sandbox' : 'production',
-    });
+    if (process.env.LEARNBOX_DELETED_CLAIM_RECONCILE_ENABLED !== 'true' || !zarinpal)
+      return Response.json(counts, { headers });
+    const claims = await reconcileDeletedPurchaseClaims(
+      { pool, provider: zarinpal.provider },
+      {
+        environment: zarinpal.config.sandbox ? 'sandbox' : 'production',
+      },
+    );
     return Response.json(
-      { ...live, claimsChecked: claims.checked, claimsVerified: claims.verified },
+      { ...counts, claimsChecked: claims.checked, claimsVerified: claims.verified },
       {
         headers,
       },

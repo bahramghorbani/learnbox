@@ -65,6 +65,44 @@ No domain, cookie, native behavior, flag or endpoint may be enabled merely becau
 item is complete. The interlock changes only after the complete evidence set is reviewed alongside
 separate approval for live payment and release actions.
 
+## Implementation status (2026-12-03)
+
+Repository code for the isolated checkout host exists and is dormant: `/api/checkout/*` routes return
+404 unless `LEARNBOX_CHECKOUT_ORIGIN` is set and the `Host` matches it; checkout OTP issues a distinct
+`__Host-` cookie signed with `LEARNBOX_CHECKOUT_SESSION_SECRET`; learner and checkout tokens are
+mutually unreadable (`apps/website/test/checkout-session.test.ts`, `checkout-boundary.test.ts`).
+Migration 0077 adds `checkout_sign_in` without removing `sign_in`, so the prior app binary can keep
+issuing and verifying learner OTP during migration-first rollout and rollback. Both OTP routes
+select their purpose server-side; isolated PostgreSQL tests prove cross-purpose verification fails
+without consuming a challenge and request-rate limits stay purpose-scoped. The checkout result
+route reads only the session subject's subscription attempt (no provider call); the result screen
+reports verified status only from that authenticated read, with unknown/offline states kept
+non-committal. These are repository tests, not deployed or browser/proxy evidence.
+
+The sales interlock remains unconditionally false. Acceptance items 3 and 5 (shipped-client
+inventory, host/rollout plan), Caddy/DNS/secret provisioning, reverse-proxy cross-host proof,
+real browser RTL/accessibility/offline QA, native provider lifecycle and independent security
+review remain open; no live migration, deployment or payment action is authorized.
+
+## Native repository checkpoint (unmerged, dormant)
+
+Migration 0078 and the Bazaar/Sibapp pack initiation path add a ten-minute single-use,
+learner/provider/SKU-bound random nonce (only SHA-256 stored). When the default-off
+`LEARNBOX_NATIVE_PACK_BINDING_REQUIRED` flag is true, a permanent-pack verify must present
+that nonce and the independently verified provider response must echo it; absence or mismatch
+fails closed. Existing permanent-pack clients without a nonce continue under the explicit
+legacy rule while the flag is false; Myket and Zarinpal are unchanged. Bound receipts cannot
+be replayed through the legacy route. A consumed nonce is never reused for another purchase.
+
+This is NOT a native subscription implementation. No subscription SKU mapping, provider-expiry
+settlement, native renewal, refund reconciliation, or production activation is proven here.
+Bazaar's official and Postman documentation conflict about renewal-token acceptance by the
+subscription-status endpoint. Do not use that endpoint as a renewal entitlement dependency;
+verify each presented purchase/restore token and record only a provider-reported expiry from
+its verified response. Sibapp's provider-verified developer-payload echo and expiry response
+shape also require official confirmation/test evidence before enabling the binding flag or
+native subscription sales. No client-supplied echo can substitute for provider evidence.
+
 ## Rollback
 
 Keep new sales off. Retain the additive ledger and paid rights/evidence; do not roll back by deleting

@@ -44,7 +44,7 @@ export async function POST(
     return Response.json({ error: 'paymentUnavailable' }, { status: 503, headers });
   }
 
-  let body: { sku?: unknown; purchaseToken?: unknown };
+  let body: { sku?: unknown; purchaseToken?: unknown; developerPayload?: unknown };
   try {
     body = (await request.json()) as { sku?: unknown; purchaseToken?: unknown };
   } catch {
@@ -54,7 +54,8 @@ export async function POST(
     typeof body.sku !== 'string' ||
     !body.sku ||
     typeof body.purchaseToken !== 'string' ||
-    !body.purchaseToken
+    !body.purchaseToken ||
+    (body.developerPayload !== undefined && typeof body.developerPayload !== 'string')
   ) {
     return Response.json({ error: 'invalidRequest' }, { status: 400, headers });
   }
@@ -72,6 +73,7 @@ export async function POST(
         provider: store.provider,
         sku: body.sku,
         purchaseToken: body.purchaseToken,
+        developerPayload: body.developerPayload as string | undefined,
       },
     );
 
@@ -94,6 +96,8 @@ export async function POST(
         return Response.json({ error: 'catalogOutOfSync' }, { status: 409, headers });
       case 'not_paid':
         return Response.json({ error: 'notPaid' }, { status: 402, headers });
+      case 'invalid_binding':
+        return Response.json({ error: 'invalidBinding' }, { status: 409, headers });
       case 'provider_error':
         return Response.json({ error: 'paymentUnavailable' }, { status: 502, headers });
       default:

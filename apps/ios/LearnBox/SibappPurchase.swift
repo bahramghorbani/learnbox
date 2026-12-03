@@ -26,8 +26,8 @@ enum SibappPurchase {
     window.LearnBoxNative = Object.freeze({
       getPlatform: function () { return 'ios'; },
       getStoreChannel: function () { return '\(channel)'; },
-      requestPurchase: function (sku) {
-        window.webkit.messageHandlers.learnboxPurchase.postMessage(String(sku));
+      requestPurchase: function (sku, payload) {
+        window.webkit.messageHandlers.learnboxPurchase.postMessage([String(sku), payload == null ? '' : String(payload)]);
         return JSON.stringify({ status: 'pending', channel: '\(channel)' });
       }
     });
@@ -40,14 +40,14 @@ enum SibappPurchase {
     }
 
     /// `sibapp://package_purchase?package=<id>&developer_payload=` (developer guide, step 1).
-    static func purchaseURL(package: String) -> URL? {
-        guard isSafeId(package) else { return nil }
+    static func purchaseURL(package: String, developerPayload: String? = nil) -> URL? {
+        guard isSafeId(package), developerPayload == nil || developerPayload!.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else { return nil }
         var url = URLComponents()
         url.scheme = "sibapp"
         url.host = "package_purchase"
         url.queryItems = [
             URLQueryItem(name: "package", value: package),
-            URLQueryItem(name: "developer_payload", value: ""),
+            URLQueryItem(name: "developer_payload", value: developerPayload ?? ""),
         ]
         return url.url
     }

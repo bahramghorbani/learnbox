@@ -4,6 +4,35 @@
 
 ## Active work
 
+**Native Bazaar/Sibapp binding follow-up — partial, dormant.** Migration 0078 adds hashed
+single-use account binding for opt-in permanent-pack initiation; the default-off flag preserves
+old clients. PostgreSQL replay/wrong-account/expiry tests and iOS Foundation checks passed.
+Native subscription SKU settlement and reconciliation are NOT implemented here; provider-verified
+Sibapp payload/expiry and Bazaar renewal-token behavior remain external gates. No flags enabled,
+provider calls, live migration, or deployment. Android Gradle compile is blocked locally by the
+missing Android SDK.
+
+**Isolated subscription checkout — dormant implementation in PR #618 (2026-12-03).** Branch
+`feat/subscription-isolated-checkout` now includes isolated OTP/session routes (migration 0077
+adds a separate checkout OTP purpose without breaking old `sign_in` clients), checkout logout
+with server-side revocation, bounded sliding renewal, a checkout-host-only Persian OTP/offers
+page, a checkout-host subscription callback return, and an authenticated result screen backed
+by a session-owned, subscription-only receipt read with no gateway call. Synthetic PostgreSQL
+OTP tests prove both cross-purpose denials and independent rate-limit buckets; subscription
+commerce tests prove owner-scoped receipt reads, while checkout route tests reject learner
+cookies and other-user purchase IDs. `pnpm check` passed against disposable PostgreSQL with
+serial workspace test execution after local parallel database teardown timed out; migration
+validation covers 77 files. The sales interlock stays unconditionally false: no
+subscription offers are exposed and no HTTP sale can start. No Production, provider, DNS/TLS,
+store or live migration action was taken.
+
+Remaining: real browser RTL/accessibility/offline QA; cross-host and forged-header security
+cases against a running reverse proxy; shipped-client inventory and native Bazaar/Sibapp
+lifecycle proof. Bazaar's official subscription and Postman documentation differ on
+renewal-token status lookup; provider confirmation remains necessary. Complete ADR 0019 exit
+conditions and independent security review before sales activation. No deployment or sale is
+authorized by this branch.
+
 **All-pack subscriptions — repository implementation merged, pre-sale work remains.** Stable facts
 are in `PROJECT_STATE.md`; trusted-channel and native provider lifecycle evidence remain external
 pre-sale blockers. No live migration, SKU change, paid test, deploy, activation, tag or public

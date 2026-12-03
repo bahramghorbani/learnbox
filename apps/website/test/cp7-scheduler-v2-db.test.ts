@@ -105,7 +105,7 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const name of created) await admin?.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
   await admin?.end();
-});
+}, 180_000);
 
 suite('CP7 — schema preflight fails closed', () => {
   it('passes on a database with 0023, and refuses (with an operator error) on one without', async () => {

@@ -3,6 +3,10 @@ const mocks = vi.hoisted(() => ({
   live: vi.fn(),
   claims: vi.fn(),
   provider: vi.fn(),
+  nativeEnabled: vi.fn(),
+  native: vi.fn(),
+  bazaar: vi.fn(),
+  sibapp: vi.fn(),
   end: vi.fn(),
   pool: vi.fn(),
 }));
@@ -19,6 +23,12 @@ vi.mock('../lib/store-purchase', () => ({
   reconcileDeletedPurchaseClaims: mocks.claims,
 }));
 vi.mock('../lib/zarinpal-config', () => ({ zarinpalProviderFromEnvironment: mocks.provider }));
+vi.mock('../lib/bazaar-iab', () => ({ bazaarVerifierFromEnvironment: mocks.bazaar }));
+vi.mock('../lib/sibapp-iab', () => ({ sibappVerifierFromEnvironment: mocks.sibapp }));
+vi.mock('../lib/store-native-subscription', () => ({
+  nativeSubscriptionEnabled: mocks.nativeEnabled,
+  reconcileNativeSubscriptions: mocks.native,
+}));
 import { POST } from '../app/api/internal/commerce/reconcile/route';
 const token = 'synthetic-reconciliation-fixture-only-not-a-real-token';
 function request(authorization = `Bearer ${token}`) {
@@ -38,6 +48,10 @@ describe('commerce reconciliation machine boundary and independently gated retai
       'postgresql://synthetic:fixture@database.invalid/synthetic?sslmode=verify-full',
     );
     mocks.provider.mockReturnValue({ provider: {}, config: { sandbox: true } });
+    mocks.nativeEnabled.mockReturnValue(false);
+    mocks.native.mockResolvedValue({ checked: 2, revoked: 1 });
+    mocks.bazaar.mockReturnValue({ verifier: vi.fn() });
+    mocks.sibapp.mockReturnValue({ verifier: vi.fn() });
     mocks.live.mockResolvedValue({ checked: 3, verified: 2 });
     mocks.claims.mockResolvedValue({ checked: 1, verified: 1 });
   });
@@ -86,6 +100,27 @@ describe('commerce reconciliation machine boundary and independently gated retai
       expect(mocks.end).toHaveBeenCalledOnce();
     },
   );
+  it('checks only configured native providers and returns counts, with or without Zarinpal', async () => {
+    mocks.nativeEnabled.mockReturnValue(true);
+    mocks.sibapp.mockReturnValue(null);
+    expect(await (await POST(request())).json()).toEqual({
+      checked: 3,
+      verified: 2,
+      nativeChecked: 2,
+      nativeRevoked: 1,
+    });
+    expect(mocks.native).toHaveBeenCalledWith(expect.anything(), {
+      cafe_bazaar: expect.any(Function),
+    });
+    mocks.provider.mockReturnValue(null);
+    expect(await (await POST(request())).json()).toEqual({
+      checked: 0,
+      verified: 0,
+      nativeChecked: 2,
+      nativeRevoked: 1,
+    });
+    expect(mocks.live).toHaveBeenCalledOnce();
+  });
   it('closes the pool even when retained-evidence processing fails', async () => {
     vi.stubEnv('LEARNBOX_DELETED_CLAIM_RECONCILE_ENABLED', 'true');
     mocks.claims.mockRejectedValueOnce(new Error('synthetic database error'));

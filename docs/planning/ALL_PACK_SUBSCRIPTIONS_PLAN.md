@@ -2,6 +2,17 @@
 
 وضعیت: طرح محصول، سیاست قیمت‌گذاری و شروع پیاده‌سازی مخزن با تأیید مالک مجاز شده‌اند. قیمت اولیهٔ دورهٔ ۱۸۰ روزه ۵۵۰٬۰۰۰ تومان و دورهٔ ۳۶۵ روزه ۹۹۵٬۰۰۰ تومان است؛ باید از باکس قیمت‌گذاری Admin ثبت شوند، نه hardcode در Store یا seed خودکار در migration. ایجاد/تغییر محصولات خارجی، اجرای migration روی محیط زنده، خرید پولی آزمایشی، ارسال فروشگاهی و انتشار/فعال‌سازی Production همچنان مجوز مستقل لازم دارند. این سند قرارداد و برنامه است، نه گزارش قابلیت منتشرشده.
 
+## Native provider checkpoint (dormant, incomplete)
+
+Repository-only nonce binding for Bazaar/Sibapp permanent-pack initiation is opt-in and
+backward-compatible with old clients while its flag is off. This is not native subscription
+settlement. Each native subscription term must be exactly 180/365 days and have a
+provider-verified expiry; never infer expiry from a client clock, purchase time, or
+Bazaar's disputed renewal-token subscription-status lookup. The official Bazaar docs and
+Postman docs disagree about whether a renewal token can be used at that endpoint. Seek
+provider confirmation and real test evidence before activation. Sibapp's verified payload
+and expiry response shape are also unproven. Myket subscription is excluded.
+
 ## دامنهٔ مصوب
 
 - خرید دائمی تک‌بسته در کنار اشتراک همهٔ بسته‌ها حفظ می‌شود.
