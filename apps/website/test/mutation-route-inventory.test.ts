@@ -102,6 +102,10 @@ const INVENTORY: Record<string, Entry> = {
     category: 'guarded',
     guardIn: 'lib/checkout-boundary.ts',
   },
+  'app/api/checkout/auth/logout/route.ts': {
+    category: 'guarded',
+    guardIn: 'lib/checkout-boundary.ts',
+  },
   // Native store (Myket/Bazaar) initiation resolves an offered pack to its database-approved SKU before launch.
   'app/api/store/purchase/[store]/initiate/route.ts': {
     category: 'guarded',
