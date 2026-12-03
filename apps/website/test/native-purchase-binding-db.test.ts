@@ -82,7 +82,20 @@ suite('native account binding (real PostgreSQL)', () => {
     });
     expect((await verify(alice, 'bound-token', nonce)).status).toBe('verified');
     expect(await verify(alice, 'fresh-token-reuse', nonce)).toEqual({ status: 'invalid_binding' });
-    expect(await verify(alice, 'bound-token', nonce)).toEqual({ status: 'invalid_binding' });
+    const original = await pool.query<{ id: string }>(
+      `SELECT id FROM purchase_events WHERE provider_purchase_id='bound-token'`,
+    );
+    expect(await verify(alice, 'bound-token', nonce)).toEqual({
+      status: 'already_processed',
+      purchaseId: original.rows[0].id,
+    });
+    expect(await verify(bob, 'bound-token', nonce)).toEqual({ status: 'invalid_binding' });
+    expect(await verify(alice, 'bound-token', '0'.repeat(64))).toEqual({
+      status: 'invalid_binding',
+    });
+    expect(await verify(alice, 'bound-token', nonce, nonce, 'unknown.sku')).toEqual({
+      status: 'unknown_sku',
+    });
     expect(await verify(alice, 'bound-token')).toEqual({ status: 'invalid_binding' });
     const expired = await createNativePurchaseBinding(pool, bob, 'cafe_bazaar', sku);
     await pool.query(

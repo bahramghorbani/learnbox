@@ -171,8 +171,8 @@ export async function verifyStoreIabPurchase(
     [input.provider, input.purchaseToken],
   );
   if (existing.rows[0])
-    return !requiresBinding &&
-      existing.rows[0].native_binding_hash === null &&
+    return existing.rows[0].native_binding_hash ===
+      (requiresBinding ? bindingHash(input.developerPayload!) : null) &&
       existing.rows[0].user_id === input.userId &&
       existing.rows[0].pack_id === mapping.packId
       ? { status: 'already_processed', purchaseId: existing.rows[0].id }
@@ -254,8 +254,8 @@ export async function verifyStoreIabPurchase(
         `SELECT id,user_id,pack_id,native_binding_hash FROM purchase_events WHERE provider = $1::billing_provider AND provider_purchase_id = $2`,
         [input.provider, input.purchaseToken],
       );
-      return !requiresBinding &&
-        row.rows[0]?.native_binding_hash === null &&
+      return row.rows[0]?.native_binding_hash ===
+        (requiresBinding ? bindingHash(input.developerPayload!) : null) &&
         row.rows[0]?.user_id === input.userId &&
         row.rows[0]?.pack_id === packId
         ? { status: 'already_processed', purchaseId: row.rows[0].id }
