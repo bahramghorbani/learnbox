@@ -52,6 +52,10 @@ describe('native subscription offers boundary', () => {
     expect((await route('myket')).status).toBe(404);
     expect(mocks.offers).not.toHaveBeenCalled();
   });
+  it('refuses the iOS SibApp channel until a bound restore exists', async () => {
+    expect((await route('sibapp')).status).toBe(404);
+    expect(mocks.offers).not.toHaveBeenCalled();
+  });
   it('uses only the authenticated subject and approved store; no public cache', async () => {
     const response = await route('bazaar');
     expect(response.status).toBe(200);

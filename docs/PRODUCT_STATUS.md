@@ -32,6 +32,9 @@ No live migration, provider call, sale, deploy, tag, or activation occurred.
   the existing default-off flags; `subscriptionCheckoutChannelVerified()` stays false, so nothing
   is offered or sold. Evidence is mock/synthetic only (`subscription-banner.test.tsx`,
   `native-subscription-offers-route.test.ts`, `native-subscription-db.test.ts`).
+- **Open gap:** iOS SibApp subscription restore does not exist (no `restorePurchases`; SKU and nonce
+  are lost on app termination). Native subscription offers, initiate and verify routes and the
+  banner exclude `ios_sibapp` until a bound restore ships; permanent-pack iOS purchases are unchanged.
 - Android: Kotlin compiles for the Bazaar, Myket and Generic debug flavors offline; Android unit
   tests, device proof and real provider (Bazaar/SibApp) proof are **pending**. No production,
   migration or store action occurred.

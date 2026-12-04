@@ -21,6 +21,11 @@ fixed); Android unit tests could NOT run offline (junit not cached). Device, Baz
 and Production proof are pending; `subscriptionCheckoutChannelVerified()` stays false; no flag,
 migration, provider call or deploy. Test fix: DB tests no longer drop cluster-wide roles
 (unproven hypothesis for one non-reproduced CI "role concurrently dropped" failure).
+**Open gap: iOS SibApp subscription restore.** iOS has no `restorePurchases`; the SKU and 10-minute
+nonce are lost on app termination, so a paid term could not be verified or recovered. Native
+subscriptions are therefore Bazaar-only: offers/initiate/verify routes and the banner exclude
+`ios_sibapp` (fail-closed). Permanent-pack iOS purchases are unchanged. Lift only after a nonce-bound
+iOS restore exists and is device-proven.
 
 **Isolated subscription checkout — dormant implementation in PR #618 (2026-12-03).** Branch
 `feat/subscription-isolated-checkout` now includes isolated OTP/session routes (migration 0077

@@ -17,7 +17,7 @@ function nativeShell(): NativeBridge | null {
 function nativeStore(): { slug: string; channel: string } | null {
   const channel = nativeShell()?.getStoreChannel?.();
   if (channel === 'android_bazaar') return { slug: 'bazaar', channel };
-  if (channel === 'ios_sibapp') return { slug: 'sibapp', channel };
+  // ios_sibapp is excluded until a bound restore exists (see nativeSubscriptionProviderSupported).
   return null;
 }
 function price(amount: number): string {

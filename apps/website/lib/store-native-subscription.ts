@@ -5,13 +5,17 @@ import { createNativePurchaseBinding, type StoreIabProvider } from './store-iab-
 
 // This is independent of web checkout and of permanent-pack IAB. No Myket subscription sale.
 type NativeProvider = Exclude<StoreIabProvider, 'myket'>;
+// iOS SibApp has no bound restore (SKU + nonce are lost on app termination), so a paid term could not be recovered.
+// shortcut: Bazaar-only, lift when ios restorePurchases bound to the nonce ships.
+export const nativeSubscriptionProviderSupported = (provider: NativeProvider): boolean =>
+  provider === 'cafe_bazaar';
 /** Only confirmed, current-price store SKUs can be shown or initiated. */
 export async function readNativeSubscriptionOffers(
   pool: Pick<Pool, 'query'>,
   provider: NativeProvider,
   userId: string,
 ): Promise<{ durationDays: number; amountTomans: number }[]> {
-  if (!nativeSubscriptionEnabled()) return [];
+  if (!nativeSubscriptionEnabled() || !nativeSubscriptionProviderSupported(provider)) return [];
   const offers = await pool.query<{ duration_days: number; price_tomans: number }>(
     `SELECT p.duration_days,p.price_tomans FROM native_subscription_catalog c
      JOIN subscription_price_versions p ON p.id=c.subscription_price_version_id
@@ -54,7 +58,12 @@ export async function initiateNativeSubscription(
   provider: NativeProvider,
   durationDays: number,
 ): Promise<{ sku: string; developerPayload: string } | null> {
-  if (!nativeSubscriptionEnabled() || ![180, 365].includes(durationDays)) return null;
+  if (
+    !nativeSubscriptionEnabled() ||
+    !nativeSubscriptionProviderSupported(provider) ||
+    ![180, 365].includes(durationDays)
+  )
+    return null;
   const found = await pool.query<{ sku_id: string }>(
     `SELECT c.sku_id FROM native_subscription_catalog c
      JOIN subscription_price_versions p ON p.id=c.subscription_price_version_id
