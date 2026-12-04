@@ -19,9 +19,9 @@ Status: DESIGN. Nothing here is implemented, enabled or validated against Bazaar
    - refund window is 7 days; refunded subscriptions vanish from the user's list;
    - external purchase of the same plan must not be cheaper than in-app (equal or higher in-app is
      not allowed to exceed external: "equal or less inside the app").
-   Consequence: the SKU is bound to the price AT CREATION. LearnBox's table already models this
-   (`UNIQUE(provider, subscription_price_version_id)`, immutable price versions,
-   `synced_price_tomans` must equal the current version to be offered).
+     Consequence: the SKU is bound to the price AT CREATION. LearnBox's table already models this
+     (`UNIQUE(provider, subscription_price_version_id)`, immutable price versions,
+     `synced_price_tomans` must equal the current version to be offered).
 4. The Bazaar product form fields are: product id, Persian+English title, Persian+English
    description, price including tax (RIAL), status, type. The permanent-pack sheet says
    «یک‌بار خرید»; a subscription sheet must say «اشتراک (۱۸۰ روزه/۳۶۵ روزه)» — reusing the
@@ -38,7 +38,7 @@ sale/flag, changing prices, Android/website code.
 ## Server design
 
 - Migration `0081`: `admin_confirm_native_subscription_sku(provider, sku, price_version_id,
-  request_id, actor, reason)` `SECURITY DEFINER`, `search_path` pinned, REVOKE PUBLIC, GRANT only to
+request_id, actor, reason)` `SECURITY DEFINER`, `search_path` pinned, REVOKE PUBLIC, GRANT only to
   `learnbox_admin`; no table DML grant to admin. Checks inside the function (not in the HTTP layer):
   - actor has `super_admin` (price writers and SKU confirmers are the same role; permanent-pack
     publishers are not enough because this makes money flow);
@@ -67,6 +67,7 @@ sale/flag, changing prices, Android/website code.
 ## UI design (extends the existing «قیمت‌گذاری اشتراک» panel; no new top-level screen)
 
 Per term (۱۸۰ روزه, ۳۶۵ روزه), one card in a three-step order that mirrors the real work:
+
 1. قیمت جاری — price + revision (already exists). Disabled hint if no price yet:
    «ابتدا قیمت را ثبت کنید».
 2. ساخت در پیشخان بازار — the exact fields in Bazaar's form order, each with its own copy
@@ -78,8 +79,8 @@ Per term (۱۸۰ روزه, ۳۶۵ روزه), one card in a three-step order that
    toman and rial, with the explicit sentence «این محصول را در بازار با همین شناسه و قیمت ساخته‌ام».
    Result states: confirmed (SKU, time, actor), stale-price (price changed after the sheet —
    re-download), already confirmed, needs step-up, flag off, unavailable.
-Always-visible status chip per term: بدون قیمت / قیمت ثبت شده، SKU ثبت نشده / SKU تأیید شده /
-قیمت تغییر کرده — SKU قدیمی (new SKU needed). A fixed notice: «تأیید ثبت فروش را فعال نمی‌کند.»
+   Always-visible status chip per term: بدون قیمت / قیمت ثبت شده، SKU ثبت نشده / SKU تأیید شده /
+   قیمت تغییر کرده — SKU قدیمی (new SKU needed). A fixed notice: «تأیید ثبت فروش را فعال نمی‌کند.»
 
 Accessibility/RTL/state coverage: semantic headings per card, `aria-live` status, 44px targets,
 focus return after dialog, `dir=ltr` on SKU/rial values with a copy button, loading/empty/error/
