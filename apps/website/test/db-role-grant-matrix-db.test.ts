@@ -160,11 +160,14 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
 
   afterAll(async () => {
     for (const guard of guards) guard.beginTeardown();
-    await Promise.allSettled([app?.end(), adminRole?.end(), migrator?.end(), admin?.end()]);
+    await Promise.allSettled([app?.end(), adminRole?.end(), migrator?.end()]);
+    const mine = Object.values(roleNames);
+    // Only this run's uniquely suffixed roles: no other file can reference them, so dropping
+    // them cannot race another file's migration GRANTs (which only touch learnbox_* roles).
+    await admin?.query(`DROP OWNED BY ${mine.join(', ')}`).catch(() => undefined); // best effort; DROP DATABASE below still releases them
+    await Promise.allSettled([admin?.end()]);
     await root?.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
-    // Per-run roles are deliberately NOT dropped: a cluster-wide DROP ROLE races with other
-    // files' migration GRANTs ("role ... was concurrently dropped"). They own nothing once the
-    // database above is gone; the throwaway cluster is discarded.
+    for (const role of mine) await root?.query(`DROP ROLE IF EXISTS ${role}`);
     await root?.end();
   });
 
