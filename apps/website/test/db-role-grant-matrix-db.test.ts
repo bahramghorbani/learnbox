@@ -162,10 +162,9 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
     for (const guard of guards) guard.beginTeardown();
     await Promise.allSettled([app?.end(), adminRole?.end(), migrator?.end(), admin?.end()]);
     await root?.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
-    // Roles are cluster-wide; drop them so a reused database server is left as it was found.
-    for (const role of Object.values(roleNames)) {
-      await root?.query(`DROP ROLE IF EXISTS ${role}`);
-    }
+    // Per-run roles are deliberately NOT dropped: a cluster-wide DROP ROLE races with other
+    // files' migration GRANTs ("role ... was concurrently dropped"). They own nothing once the
+    // database above is gone; the throwaway cluster is discarded.
     await root?.end();
   });
 
