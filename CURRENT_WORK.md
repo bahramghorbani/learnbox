@@ -12,6 +12,16 @@ Sibapp payload/expiry and Bazaar renewal-token behavior remain external gates. N
 provider calls, live migration, or deployment. Android Gradle compile is blocked locally by the
 missing Android SDK.
 
+**Native subscription UI/restore/status — branch `feat/subscription-native-ui` (2026-12-04, dormant, draft PR).**
+Subscription banner/offers UI, `/api/store/subscriptions/native/[store]` offers route and restore
+wiring for Bazaar/SibApp. Mock/synthetic-tested only (website unit + PostgreSQL tests). Android
+`compileBazaarDebugKotlin`/`compileMyketDebugKotlin`/`compileGenericDebugKotlin` pass offline with
+SDK at `/Volumes/LearnBox-Dev/android-sdk` (a compile error in `NativeBridge.kt` was found and
+fixed); Android unit tests could NOT run offline (junit not cached). Device, Bazaar/SibApp provider
+and Production proof are pending; `subscriptionCheckoutChannelVerified()` stays false; no flag,
+migration, provider call or deploy. Test fix: DB tests no longer drop cluster-wide roles
+(unproven hypothesis for one non-reproduced CI "role concurrently dropped" failure).
+
 **Isolated subscription checkout — dormant implementation in PR #618 (2026-12-03).** Branch
 `feat/subscription-isolated-checkout` now includes isolated OTP/session routes (migration 0077
 adds a separate checkout OTP purpose without breaking old `sign_in` clients), checkout logout
