@@ -55,3 +55,34 @@
   min-height: 44px;
   padding-block: 10px;
 }
+.chip {
+  font-weight: 700;
+}
+.fields {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.fields li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.value {
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.panel a:global(.btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.panel [role='dialog'] {
+  padding: 16px;
+  border: 2px solid var(--purple-ink, #4527a0);
+  border-radius: var(--radius, 14px);
+  background: var(--surface, #fff);
+}

@@ -65,6 +65,8 @@ import { PostgresContentPacksStore } from './postgres-content-packs-store';
 import { PostgresContentPacksWriteStore } from './postgres-content-packs-write-store';
 import { PostgresSubscriptionPricesStore } from './postgres-subscription-prices-store';
 import { createSubscriptionPricesRoutes } from './admin-subscription-prices-routes';
+import { PostgresSubscriptionCatalogStore } from './postgres-subscription-catalog-store';
+import { createSubscriptionCatalogRoutes } from './admin-subscription-catalog-routes';
 import { PostgresPackPriceStore } from './postgres-pack-price-store';
 import { createPackPriceRoute } from './admin-pack-price-routes';
 import { PostgresContentLifecycleStore } from './postgres-content-lifecycle-store';
@@ -282,6 +284,15 @@ export function createAdminContentPacksServer(dependencies: {
       store: new PostgresSubscriptionPricesStore(pool),
       now: dependencies.now,
     });
+    const subscriptionCatalog = createSubscriptionCatalogRoutes({
+      enabled:
+        storeConfig.enabled &&
+        dependencies.environment.LEARNBOX_SUBSCRIPTION_ADMIN_ENABLED === 'true',
+      config: storeConfig,
+      sessionStore,
+      store: new PostgresSubscriptionCatalogStore(pool),
+      now: dependencies.now,
+    });
     const paymentsShared = {
       enabled: storeConfig.enabled,
       config: storeConfig,
@@ -364,6 +375,7 @@ export function createAdminContentPacksServer(dependencies: {
       transactionCustomer: createAdminTransactionCustomerRoute(paymentsShared),
       transactionRecheck: createAdminRecheckRoute(paymentsShared),
       subscriptionPrices,
+      subscriptionCatalog,
       paymentConfiguration: createAdminPaymentConfigRoute(paymentsShared),
       salesReport: createAdminSalesReportRoute(paymentsShared),
     };

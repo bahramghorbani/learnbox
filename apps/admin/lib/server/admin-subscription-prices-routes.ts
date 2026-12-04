@@ -17,7 +17,7 @@ function json(data: unknown, status = 200) {
 }
 
 /** Bound the stream itself: Content-Length is optional and cannot be trusted. */
-async function readBody(request: Request): Promise<Record<string, unknown> | undefined> {
+export async function readBody(request: Request): Promise<Record<string, unknown> | undefined> {
   if (!request.body) return undefined;
   const reader = request.body.getReader();
   const decoder = new TextDecoder();
