@@ -289,6 +289,7 @@ suite('deployed application version against the expanded schema', () => {
     // admin_otp_challenges and admin_otp_request_events (phone+SMS.ir login, additive alongside
     // the existing Passkey flow, nothing dropped or renamed). 0070 adds support_tickets.
     // 0072 adds immutable subscription_price_versions; no seed, checkout or entitlement change.
+    // 0081 adds only SECURITY DEFINER catalog functions, so it adds no table to this count.
     expect(expandedTables.rows[0].n - deployedTables.rows[0].n).toBe(27);
   });
 });

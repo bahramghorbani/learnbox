@@ -6,7 +6,9 @@ import styles from './SubscriptionPricingPanel.module.css';
 
 import { normalizeIntegerInput } from '../../lib/digits';
 import type { SubscriptionPrice } from '../../lib/server/postgres-subscription-prices-store';
+import type { SubscriptionCatalogTerm } from '../../lib/server/postgres-subscription-catalog-store';
 import { faNum } from './fa-digits';
+import { SubscriptionCatalogCard, type CatalogPhase } from './SubscriptionCatalogCard';
 import {
   createIdempotencyKey,
   fetchWithStepUp,
@@ -189,9 +191,29 @@ export function SubscriptionPricingPanel() {
   );
   const [reloading, setReloading] = useState(false);
   const [reloadError, setReloadError] = useState(false);
+  const [terms, setTerms] = useState<SubscriptionCatalogTerm[]>([]);
+  const [catalogPhase, setCatalogPhase] = useState<CatalogPhase | 'hidden'>('loading');
   const load = useCallback(async () => {
     setReloading(true);
     setReloadError(false);
+    // Independent of prices: a catalog failure keeps the last good terms and says so.
+    void (async () => {
+      try {
+        const response = await fetch('/api/store/subscription-catalog', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (response.status === 404) return setCatalogPhase('hidden');
+        const payload = response.ok
+          ? ((await response.json()) as { terms?: SubscriptionCatalogTerm[] })
+          : undefined;
+        if (!payload || !Array.isArray(payload.terms)) throw new Error('unavailable');
+        setTerms(payload.terms);
+        setCatalogPhase('ready');
+      } catch {
+        setCatalogPhase('error');
+      }
+    })();
     try {
       const response = await fetch('/api/store/subscription-prices', {
         credentials: 'same-origin',
@@ -245,7 +267,25 @@ export function SubscriptionPricingPanel() {
       {phase === 'ready' ? (
         <>
           <PriceEditor durationDays={180} current={current(180)} onSaved={load} />
+          {catalogPhase === 'hidden' ? null : (
+            <SubscriptionCatalogCard
+              durationDays={180}
+              price={current(180)}
+              term={terms.find((item) => item.durationDays === 180)}
+              phase={catalogPhase}
+              onConfirmed={load}
+            />
+          )}
           <PriceEditor durationDays={365} current={current(365)} onSaved={load} />
+          {catalogPhase === 'hidden' ? null : (
+            <SubscriptionCatalogCard
+              durationDays={365}
+              price={current(365)}
+              term={terms.find((item) => item.durationDays === 365)}
+              phase={catalogPhase}
+              onConfirmed={load}
+            />
+          )}
           <details>
             <summary>تاریخچهٔ قیمت‌ها — تا ۱۰۰ تغییر اخیر به‌همراه قیمت جاری هر دوره</summary>
             {prices.length === 0 ? (
