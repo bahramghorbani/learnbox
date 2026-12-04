@@ -193,4 +193,21 @@ suite('subscription catalog — actual migrated PostgreSQL', () => {
       ).rows[0].ok,
     ).toBe(false);
   });
+
+  it('removes a pre-release 4-argument confirmer on upgrade', async () => {
+    await pool.query(
+      'CREATE FUNCTION public.admin_confirm_native_subscription_sku(INTEGER,UUID,UUID,TEXT) RETURNS INTEGER LANGUAGE sql AS $$ SELECT 1 $$',
+    );
+    await pool.query(
+      readFileSync(join(directory, '0081_native_subscription_sku_confirm.sql'), 'utf8'),
+    );
+    const { rows } = await pool.query(
+      "SELECT pg_get_function_identity_arguments(oid) AS args FROM pg_proc WHERE proname='admin_confirm_native_subscription_sku'",
+    );
+    expect(rows).toEqual([
+      {
+        args: 'term_days integer, expected_revision integer, request_id uuid, actor uuid, change_reason text',
+      },
+    ]);
+  });
 });

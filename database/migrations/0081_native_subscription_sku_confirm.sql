@@ -2,6 +2,9 @@
 -- no tables, no seeded rows, no sale enablement. Rollback: disable LEARNBOX_SUBSCRIPTION_ADMIN_ENABLED.
 -- The SKU is derived here (never caller-supplied) so a typo'd or foreign id cannot be mapped.
 
+-- A pre-release 4-argument form had no expected-revision check; CREATE OR REPLACE cannot remove an overload.
+DROP FUNCTION IF EXISTS public.admin_confirm_native_subscription_sku(INTEGER,UUID,UUID,TEXT);
+
 CREATE OR REPLACE FUNCTION public.admin_list_native_subscription_catalog(actor UUID)
 RETURNS TABLE (
   duration_days INTEGER, revision INTEGER, price_tomans INTEGER, expected_sku TEXT,
