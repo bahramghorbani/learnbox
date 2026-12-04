@@ -41,7 +41,7 @@ class LearnBoxNativeBridge(private val activity: MainActivity) {
         if (developerPayload != null && !developerPayload.matches(Regex("[0-9a-f]{64}")))
             return """{"status":"error","reason":"invalid_payload"}"""
         activity.runOnUiThread {
-            bridge.launchPurchase(sku, developerPayload) { resultJson -> activity.deliverPurchaseResult(resultJson) }
+            bridge.launchPurchase(sku, developerPayload, { resultJson -> activity.deliverPurchaseResult(resultJson) })
         }
         return """{"status":"pending","channel":"${BuildConfig.STORE_CHANNEL}"}"""
     }
