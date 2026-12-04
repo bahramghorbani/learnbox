@@ -26,6 +26,19 @@ status lookup is an unresolved provider-doc conflict; no entitlement may depend 
 Sibapp provider-verified payload echo remains unproven, so the binding flag must stay off.
 No live migration, provider call, sale, deploy, tag, or activation occurred.
 
+## Native subscription UI, restore and status — 2026-12-04 (unmerged, dormant/partial)
+
+- Native Bazaar/SibApp subscription banner, offers route and restore exist in the repository behind
+  the existing default-off flags; `subscriptionCheckoutChannelVerified()` stays false, so nothing
+  is offered or sold. Evidence is mock/synthetic only (`subscription-banner.test.tsx`,
+  `native-subscription-offers-route.test.ts`, `native-subscription-db.test.ts`).
+- **Open gap:** iOS SibApp subscription restore does not exist (no `restorePurchases`; SKU and nonce
+  are lost on app termination). Native subscription offers, initiate and verify routes and the
+  banner exclude `ios_sibapp` until a bound restore ships; permanent-pack iOS purchases are unchanged.
+- Android: Kotlin compiles for the Bazaar, Myket and Generic debug flavors offline; Android unit
+  tests, device proof and real provider (Bazaar/SibApp) proof are **pending**. No production,
+  migration or store action occurred.
+
 ## Isolated subscription checkout — 2026-12-03 (unmerged PR #618, dormant/partial)
 
 - Owner-approved isolated checkout host has repository-only OTP/session, offer, callback and

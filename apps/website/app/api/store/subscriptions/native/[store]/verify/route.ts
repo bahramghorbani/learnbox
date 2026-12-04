@@ -5,6 +5,7 @@ import { iabStores } from '../../../../../../../lib/store-iab-purchase';
 import {
   nativeSubscriptionEnabled,
   nativeSubscriptionLaunchReady,
+  nativeSubscriptionProviderSupported,
   verifyNativeSubscription,
 } from '../../../../../../../lib/store-native-subscription';
 import { requireVerifiedDatabaseTls } from '../../../../../../../../api/dist/database/migration-runner.js';
@@ -25,7 +26,7 @@ export async function POST(
   if (!session) return Response.json({ error: 'unauthorized' }, { status: 401, headers });
   const slug = (await params).store;
   const store = Object.hasOwn(iabStores, slug) ? iabStores[slug] : undefined;
-  if (!store || store.provider === 'myket')
+  if (!store || store.provider === 'myket' || !nativeSubscriptionProviderSupported(store.provider))
     return Response.json({ error: 'notFound' }, { status: 404, headers });
   const configured = store.verifierFromEnvironment();
   if (!configured || !process.env.DATABASE_URL)

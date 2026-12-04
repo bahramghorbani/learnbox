@@ -37,7 +37,9 @@ describe('subscription banner: actual mounted component with synthetic HTTP', ()
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    delete (window as Window & { LearnBoxNativeCallbacks?: unknown }).LearnBoxNativeCallbacks;
     delete (window as Window & { LearnBoxNative?: unknown }).LearnBoxNative;
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
   async function mount() {
@@ -50,6 +52,149 @@ describe('subscription banner: actual mounted component with synthetic HTTP', ()
     expect(button).toBeDefined();
     await act(async () => button!.click());
   }
+  function native(restorePurchases?: () => string) {
+    vi.stubEnv('NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED', 'true');
+    const requestPurchase = vi.fn(() => JSON.stringify({ status: 'pending' }));
+    (window as Window & { LearnBoxNative?: unknown }).LearnBoxNative = {
+      getStoreChannel: () => 'android_bazaar',
+      requestPurchase: vi.fn(),
+      requestSubscriptionPurchase: requestPurchase,
+      restorePurchases,
+    };
+    fetcher.mockImplementation(async (url: string) =>
+      response(
+        url === '/api/store/subscriptions/native/bazaar'
+          ? { offers: [{ durationDays: 180, amountTomans: 550000 }] }
+          : { ...metadata, available: false, offers: [] },
+      ),
+    );
+    return requestPurchase;
+  }
+  it.each(['verified', 'already_processed', 'needs_review', 'network', 'cancelled'])(
+    'native purchase %s never follows web checkout',
+    async (outcome) => {
+      const bridge = native();
+      await mount();
+      expect(
+        container.querySelector('[dir="rtl"]') ?? container.closest('[dir="rtl"]'),
+      ).toBeTruthy();
+      await click('۱۸۰');
+      fetcher.mockResolvedValueOnce(response({ sku: 'sub.180', developerPayload: 'a'.repeat(64) }));
+      await click('تأیید و خرید');
+      expect(bridge).toHaveBeenCalledWith('sub.180', 'a'.repeat(64));
+      if (outcome === 'cancelled') {
+        await act(async () =>
+          window.dispatchEvent(
+            new CustomEvent('learnbox:subscription-purchase', {
+              detail: JSON.stringify({ status: 'error' }),
+            }),
+          ),
+        );
+        expect(container.textContent).toContain('لغو شد');
+      } else {
+        if (outcome === 'network') fetcher.mockRejectedValueOnce(new Error('offline'));
+        else
+          fetcher.mockResolvedValueOnce(
+            response({ status: outcome }, outcome === 'needs_review' ? 409 : 200),
+          );
+        await act(async () =>
+          window.dispatchEvent(
+            new CustomEvent('learnbox:subscription-purchase', {
+              detail: JSON.stringify({
+                status: 'succeeded',
+                channel: 'android_bazaar',
+                sku: 'sub.180',
+                purchaseToken: 'token',
+              }),
+            }),
+          ),
+        );
+        expect(
+          fetcher.mock.calls.some(([url]) => url === '/api/store/subscriptions/purchase'),
+        ).toBe(false);
+        expect(container.textContent).toContain(
+          outcome === 'verified'
+            ? 'موفقیت'
+            : outcome === 'already_processed'
+              ? 'قبلاً'
+              : outcome === 'network'
+                ? 'اتصال برقرار نشد'
+                : 'قطعی نیست',
+        );
+        if (outcome === 'network') {
+          fetcher.mockResolvedValueOnce(response({ status: 'already_processed' }));
+          await click('بررسی دوباره');
+          expect(container.textContent).toContain('قبلاً');
+          expect(
+            fetcher.mock.calls.filter(([url]) => String(url).endsWith('/verify')),
+          ).toHaveLength(2);
+        }
+      }
+    },
+  );
+  it('shows pending store state, keeps the receipt unsent and offers no web checkout', async () => {
+    native();
+    await mount();
+    await click('۱۸۰');
+    fetcher.mockResolvedValueOnce(response({ sku: 'sub.180', developerPayload: 'a'.repeat(64) }));
+    await click('تأیید و خرید');
+    const calls = fetcher.mock.calls.length;
+    await act(async () =>
+      window.dispatchEvent(
+        new CustomEvent('learnbox:subscription-purchase', {
+          detail: JSON.stringify({ status: 'pending' }),
+        }),
+      ),
+    );
+    expect(container.textContent).toContain('در انتظار');
+    expect(fetcher.mock.calls).toHaveLength(calls);
+  });
+  it('restores store-owned bound receipts through the same idempotent verify route', async () => {
+    const bridge = native(() => JSON.stringify({ status: 'pending' }));
+    await mount();
+    fetcher.mockResolvedValueOnce(response({ status: 'already_processed' }));
+    await act(async () => {
+      const task = click('بازیابی اشتراک');
+      await Promise.resolve();
+      (
+        window as Window & { LearnBoxNativeCallbacks?: { onRestoreResult?: (raw: string) => void } }
+      ).LearnBoxNativeCallbacks?.onRestoreResult?.(
+        JSON.stringify({
+          status: 'ready',
+          purchases: [{ sku: 'sub.180', developerPayload: 'a'.repeat(64), purchaseToken: 'owned' }],
+        }),
+      );
+      await task;
+    });
+    expect(bridge).not.toHaveBeenCalled();
+    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/verify'))).toBe(true);
+    expect(container.textContent).toContain('بررسی شدند');
+  });
+  it('renders native expiry, provider and refund without advertising web billing', async () => {
+    native();
+    fetcher.mockImplementation(async (url: string) =>
+      response(
+        url === '/api/store/subscriptions/native/bazaar'
+          ? { offers: [] }
+          : {
+              ...metadata,
+              available: false,
+              offers: [],
+              periods: [
+                {
+                  startsAt: '2026-11-01T00:00:00Z',
+                  expiresAt: '2027-01-01T00:00:00Z',
+                  revokedAt: '2026-12-01T00:00:00Z',
+                  provider: 'cafe_bazaar',
+                },
+              ],
+            },
+      ),
+    );
+    await mount();
+    expect(container.textContent).toContain('بازپرداخت‌شده');
+    expect(container.textContent).not.toContain('درگاه');
+  });
   it('renders actual server prices; requires explicit amount confirmation; permits only the expected gateway', async () => {
     await mount();
     expect(container.textContent).toContain('۵۵۰٬۰۰۰');

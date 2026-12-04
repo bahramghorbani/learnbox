@@ -577,7 +577,7 @@ suite('M4.3 — delivery needs no new database privilege', () => {
       await pool.query(`REVOKE ALL ON banners FROM ${roleName}`);
       await pool.query(`REVOKE USAGE ON SCHEMA public FROM ${roleName}`);
       await pool.query(`REVOKE CONNECT ON DATABASE ${dbName} FROM ${roleName}`);
-      await pool.query(`DROP ROLE ${roleName}`);
+      // Not dropped: cluster-wide DROP ROLE races with other files' migration GRANTs.
     }
   });
 });

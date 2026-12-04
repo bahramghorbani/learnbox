@@ -5,8 +5,20 @@ import type { SubscriptionOffer, SubscriptionStore } from '../../lib/store-subsc
 import { toPersianDigits } from '../persian-digits';
 import '../subscription-banner.css';
 
-function nativeShell(): boolean {
-  return typeof (window as Window & { LearnBoxNative?: unknown }).LearnBoxNative !== 'undefined';
+type NativeBridge = {
+  getStoreChannel?: () => string;
+  requestPurchase: (sku: string, developerPayload: string) => string;
+  requestSubscriptionPurchase?: (sku: string, developerPayload: string) => string;
+  restorePurchases?: () => string;
+};
+function nativeShell(): NativeBridge | null {
+  return (window as Window & { LearnBoxNative?: NativeBridge }).LearnBoxNative ?? null;
+}
+function nativeStore(): { slug: string; channel: string } | null {
+  const channel = nativeShell()?.getStoreChannel?.();
+  if (channel === 'android_bazaar') return { slug: 'bazaar', channel };
+  // ios_sibapp is excluded until a bound restore exists (see nativeSubscriptionProviderSupported).
+  return null;
 }
 function price(amount: number): string {
   return `${toPersianDigits(amount.toLocaleString('en-US')).replaceAll(',', '٬')} تومان`;
@@ -32,11 +44,24 @@ export function SubscriptionBanner({
   const [selected, setSelected] = useState<SubscriptionOffer | null>(null);
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [nativeOffers, setNativeOffers] = useState<
+    { durationDays: number; amountTomans: number }[]
+  >([]);
+  const [nativeTerm, setNativeTerm] = useState<number | null>(null);
+  const receipt = useRef<{ sku: string; developerPayload: string; purchaseToken?: string } | null>(
+    null,
+  );
   const generation = useRef(0);
   const busy = useRef(false);
   const load = useCallback(async () => {
     const request = ++generation.current;
-    if (nativeShell()) {
+    if (
+      nativeShell() &&
+      (process.env.NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED !== 'true' ||
+        !nativeStore() ||
+        (nativeStore()?.slug === 'bazaar' &&
+          typeof nativeShell()?.requestSubscriptionPurchase !== 'function'))
+    ) {
       setState('hidden');
       setData(null);
       return;
@@ -52,6 +77,23 @@ export function SubscriptionBanner({
       if (request !== generation.current) return;
       if (!body || !Array.isArray(body.offers) || !Array.isArray(body.periods))
         throw new Error('Invalid subscription metadata');
+      if (nativeShell()) {
+        const store = nativeStore();
+        if (!store) return;
+        const offersResponse = await fetch(`/api/store/subscriptions/native/${store.slug}`, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (offersResponse.status === 404) {
+          setState('hidden');
+          return;
+        }
+        if (!offersResponse.ok) throw new Error('Native offers unavailable');
+        const native = (await offersResponse.json()) as { offers?: typeof nativeOffers };
+        if (!Array.isArray(native.offers)) throw new Error('Invalid native offers');
+        if (request !== generation.current) return;
+        setNativeOffers(native.offers);
+      }
       setData(body);
       setState('ready');
     } catch {
@@ -121,6 +163,214 @@ export function SubscriptionBanner({
       setPending(false);
     }
   }
+  async function verifyNative() {
+    const current = receipt.current;
+    const store = nativeStore();
+    if (!current?.purchaseToken || !store || busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setNote('در حال بررسی خرید از فروشگاه…');
+    try {
+      const response = await fetch(`/api/store/subscriptions/native/${store.slug}/verify`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(current),
+      });
+      const body = (await response.json()) as { status?: string };
+      if (body.status === 'verified' || body.status === 'already_processed') {
+        receipt.current = null;
+        setNote(
+          body.status === 'verified'
+            ? 'اشتراک با موفقیت تأیید شد.'
+            : 'این اشتراک قبلاً در حساب شما ثبت شده است.',
+        );
+        void load();
+      } else if (
+        body.status === 'needs_review' ||
+        body.status === 'not_paid' ||
+        body.status === 'provider_error'
+      ) {
+        setNote('نتیجهٔ خرید هنوز قطعی نیست. برای بررسی دوباره تلاش کنید.');
+      } else if (body.status === 'refunded') {
+        receipt.current = null;
+        setNote('این اشتراک بازپرداخت شده و دسترسی آن لغو شده است.');
+        void load();
+      } else {
+        receipt.current = null;
+        setNote('تأیید خرید ممکن نشد. با پشتیبانی تماس بگیرید.');
+      }
+    } catch {
+      setNote('اتصال برقرار نشد. برای بررسی دوباره تلاش کنید.');
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+  useEffect(() => {
+    const onResult = (event: Event) => {
+      const current = receipt.current;
+      if (!current || current.purchaseToken) return;
+      try {
+        const result = JSON.parse((event as CustomEvent<string>).detail) as {
+          status?: string;
+          channel?: string;
+          sku?: string;
+          purchaseToken?: string;
+        };
+        if (result.status === 'pending') {
+          setNote('در انتظار نتیجهٔ فروشگاه…');
+          return;
+        }
+        if (result.status !== 'succeeded') {
+          receipt.current = null;
+          setNote('خرید لغو شد یا فروشگاه پاسخ نداد. دوباره تلاش کنید.');
+          return;
+        }
+        if (
+          result.channel !== nativeStore()?.channel ||
+          result.sku !== current.sku ||
+          !result.purchaseToken
+        ) {
+          receipt.current = null;
+          setNote('نتیجهٔ فروشگاه با درخواست خرید مطابقت ندارد.');
+          return;
+        }
+        current.purchaseToken = result.purchaseToken;
+        void verifyNative();
+      } catch {
+        receipt.current = null;
+        setNote('نتیجهٔ فروشگاه خوانده نشد. دوباره تلاش کنید.');
+      }
+    };
+    window.addEventListener('learnbox:subscription-purchase', onResult);
+    return () => window.removeEventListener('learnbox:subscription-purchase', onResult);
+  });
+  async function purchaseNative() {
+    const store = nativeStore();
+    const bridge = nativeShell();
+    if (!store || !bridge || nativeTerm === null || busy.current || receipt.current) return;
+    busy.current = true;
+    setPending(true);
+    setNote('در حال شروع خرید…');
+    try {
+      const response = await fetch(`/api/store/subscriptions/native/${store.slug}/initiate`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ durationDays: nativeTerm }),
+      });
+      if (!response.ok) throw new Error('initiate failed');
+      const offer = (await response.json()) as { sku?: string; developerPayload?: string };
+      if (!offer.sku || !/^[0-9a-f]{64}$/.test(offer.developerPayload ?? ''))
+        throw new Error('invalid offer');
+      receipt.current = { sku: offer.sku, developerPayload: offer.developerPayload! };
+      const launch =
+        store.slug === 'bazaar' ? bridge.requestSubscriptionPurchase : bridge.requestPurchase;
+      if (typeof launch !== 'function') throw new Error('subscription bridge unavailable');
+      const result = JSON.parse(launch.call(bridge, offer.sku, offer.developerPayload!)) as {
+        status?: string;
+      };
+      if (result.status !== 'pending') {
+        receipt.current = null;
+        throw new Error('bridge unavailable');
+      }
+      setNote('در انتظار نتیجهٔ فروشگاه…');
+    } catch {
+      receipt.current = null;
+      setNote('شروع خرید ممکن نشد. اتصال یا فروشگاه را بررسی و دوباره تلاش کنید.');
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+  async function restore() {
+    const bridge = nativeShell();
+    if (!bridge?.restorePurchases || busy.current) return;
+    setPending(true);
+    busy.current = true;
+    try {
+      const items = await new Promise<unknown>((resolve, reject) => {
+        const callbacks = window as Window & {
+          LearnBoxNativeCallbacks?: { onRestoreResult?: (result: string) => void };
+        };
+        const timer = window.setTimeout(() => {
+          delete callbacks.LearnBoxNativeCallbacks?.onRestoreResult;
+          reject(new Error('restore timeout'));
+        }, 15000);
+        callbacks.LearnBoxNativeCallbacks = {
+          ...callbacks.LearnBoxNativeCallbacks,
+          onRestoreResult: (raw: string) => {
+            window.clearTimeout(timer);
+            delete callbacks.LearnBoxNativeCallbacks?.onRestoreResult;
+            try {
+              const result = JSON.parse(raw) as { status?: string; purchases?: unknown };
+              if (result.status !== 'ready') throw new Error('restore failed');
+              resolve(result.purchases);
+            } catch (error) {
+              reject(error);
+            }
+          },
+        };
+        try {
+          const launched = JSON.parse(bridge.restorePurchases!()) as { status?: string };
+          if (launched.status !== 'pending') throw new Error('restore unavailable');
+        } catch (error) {
+          window.clearTimeout(timer);
+          delete callbacks.LearnBoxNativeCallbacks?.onRestoreResult;
+          reject(error);
+        }
+      });
+      if (!Array.isArray(items) || items.length > 50) throw new Error('invalid restore');
+      const store = nativeStore();
+      if (!store) throw new Error('invalid store');
+      let verified = 0;
+      let unverified = 0;
+      for (const item of items) {
+        const purchase = item as {
+          sku?: unknown;
+          developerPayload?: unknown;
+          purchaseToken?: unknown;
+        };
+        if (
+          typeof purchase.sku !== 'string' ||
+          typeof purchase.purchaseToken !== 'string' ||
+          typeof purchase.developerPayload !== 'string' ||
+          !/^[0-9a-f]{64}$/.test(purchase.developerPayload)
+        ) {
+          unverified++;
+          continue;
+        }
+        try {
+          const response = await fetch(`/api/store/subscriptions/native/${store.slug}/verify`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(purchase),
+          });
+          const body = (await response.json()) as { status?: string };
+          if (response.ok && (body.status === 'verified' || body.status === 'already_processed'))
+            verified++;
+          else unverified++;
+        } catch {
+          unverified++;
+        }
+      }
+      setNote(
+        unverified
+          ? 'بخشی از بازیابی تأیید نشد؛ دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.'
+          : verified
+            ? 'اشتراک‌های تأییدشده در حساب شما بررسی شدند.'
+            : 'اشتراک قابل بازیابی پیدا نشد؛ در صورت خرید با پشتیبانی تماس بگیرید.',
+      );
+      void load();
+    } catch {
+      setNote('بازیابی ممکن نشد. اتصال و فروشگاه را بررسی و دوباره تلاش کنید.');
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
   if (state === 'hidden') return null;
   if (state === 'loading')
     return (
@@ -137,7 +387,9 @@ export function SubscriptionBanner({
         </button>
       </section>
     );
-  if (!data || (!data.available && data.periods.length === 0)) return null;
+  if (!data || (!data.available && data.periods.length === 0 && nativeOffers.length === 0))
+    return null;
+  const native = nativeStore();
   const at = Date.parse(data.serverTime ?? '');
   const valid = data.periods.filter(
     (p) => Date.parse(p.expiresAt) > at && (!p.revokedAt || Date.parse(p.revokedAt) > at),
@@ -164,7 +416,7 @@ export function SubscriptionBanner({
     }
   const overlap = valid.some((p) => p.provider !== 'zarinpal');
   return (
-    <section className="subscription-banner" aria-labelledby="subscription-banner-title">
+    <section className="subscription-banner" dir="rtl" aria-labelledby="subscription-banner-title">
       <div className="subscription-banner-heading">
         <span className="subscription-banner-mark" aria-hidden="true">
           ∞
@@ -187,36 +439,97 @@ export function SubscriptionBanner({
             : 'اشتراک فعالی ندارید؛ پیشرفت و خریدهای دائمی شما محفوظ‌اند.'}
         </p>
       ) : null}
-      <p>خرید دائمی هر بسته مستقل است. تمدید وب دستی است و برداشت خودکار ندارد.</p>
-      {overlap ? (
-        <p role="status">
-          اشتراک فعلی را از کانال خرید اولیه مدیریت کنید؛ تمدید وب در دورهٔ همپوشان ارائه نمی‌شود.
+      <p>
+        خرید دائمی هر بسته مستقل است.{' '}
+        {native
+          ? 'تمدید و مدیریت اشتراک از فروشگاه خرید انجام می‌شود.'
+          : 'تمدید وب دستی است و برداشت خودکار ندارد.'}
+      </p>
+      {native && active && (
+        <p>
+          منبع اشتراک:{' '}
+          {active.provider === 'cafe_bazaar'
+            ? 'کافه‌بازار'
+            : active.provider === 'sibapp'
+              ? 'سیب‌اپ'
+              : 'وب'}
         </p>
-      ) : (
-        data.available && (
-          <div className="subscription-banner-offers">
-            {data.offers.map((offer) => (
-              <button
-                type="button"
-                key={offer.id}
-                disabled={pending}
-                aria-pressed={selected?.id === offer.id}
-                onClick={() => {
-                  setSelected(offer);
-                  setNote(null);
-                }}
-              >
-                <strong>
-                  {active ? 'تمدید' : 'خرید'} {toPersianDigits(offer.durationDays)} روزه
-                </strong>
-                <span>{price(offer.amountTomans)}</span>
-              </button>
-            ))}
-            {data.offers.length === 0 && <p>قیمت اشتراک هنوز برای فروش تنظیم نشده است.</p>}
-          </div>
-        )
       )}
-      {selected && !overlap && (
+      {native &&
+        data.periods.some((period) => period.revokedAt && Date.parse(period.revokedAt) <= at) && (
+          <p>دسترسی اشتراک بازپرداخت‌شده لغو شده است.</p>
+        )}
+      {native && nativeOffers.length > 0 && (
+        <div
+          className="subscription-banner-offers"
+          role="group"
+          aria-label="دوره‌های اشتراک فروشگاه"
+        >
+          {nativeOffers.map((offer) => (
+            <button
+              key={offer.durationDays}
+              type="button"
+              disabled={pending || !!receipt.current}
+              aria-pressed={nativeTerm === offer.durationDays}
+              onClick={() => {
+                setNativeTerm(offer.durationDays);
+                setNote(null);
+              }}
+            >
+              {toPersianDigits(offer.durationDays)} روزه — {price(offer.amountTomans)}
+            </button>
+          ))}
+          {nativeTerm !== null && (
+            <button
+              type="button"
+              disabled={pending || !!receipt.current}
+              onClick={() => void purchaseNative()}
+            >
+              تأیید و خرید از فروشگاه
+            </button>
+          )}
+        </div>
+      )}
+      {native && typeof nativeShell()?.restorePurchases === 'function' && (
+        <button type="button" disabled={pending} onClick={() => void restore()}>
+          بازیابی اشتراک‌های فروشگاه
+        </button>
+      )}
+      {native && receipt.current?.purchaseToken && (
+        <button type="button" disabled={pending} onClick={() => void verifyNative()}>
+          بررسی دوبارهٔ خرید
+        </button>
+      )}
+      {!native &&
+        (overlap ? (
+          <p role="status">
+            اشتراک فعلی را از کانال خرید اولیه مدیریت کنید؛ تمدید وب در دورهٔ همپوشان ارائه نمی‌شود.
+          </p>
+        ) : (
+          data.available && (
+            <div className="subscription-banner-offers">
+              {data.offers.map((offer) => (
+                <button
+                  type="button"
+                  key={offer.id}
+                  disabled={pending}
+                  aria-pressed={selected?.id === offer.id}
+                  onClick={() => {
+                    setSelected(offer);
+                    setNote(null);
+                  }}
+                >
+                  <strong>
+                    {active ? 'تمدید' : 'خرید'} {toPersianDigits(offer.durationDays)} روزه
+                  </strong>
+                  <span>{price(offer.amountTomans)}</span>
+                </button>
+              ))}
+              {data.offers.length === 0 && <p>قیمت اشتراک هنوز برای فروش تنظیم نشده است.</p>}
+            </div>
+          )
+        ))}
+      {!native && selected && !overlap && (
         <div className="subscription-banner-confirm" role="group" aria-label="تأیید مبلغ اشتراک">
           <p>
             دورهٔ دقیق {toPersianDigits(selected.durationDays)} روزه، {price(selected.amountTomans)}

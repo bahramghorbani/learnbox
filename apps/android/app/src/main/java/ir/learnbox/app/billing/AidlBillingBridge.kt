@@ -53,6 +53,7 @@ class AidlBillingBridge(
     private var pendingSku: String? = null
     private var pendingPayload: String? = null
     private var pendingCallback: ((String) -> Unit)? = null
+    private var pendingRestore: ((String) -> Unit)? = null
     private var pendingAfterConnect: (() -> Unit)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val connectTimeout: Runnable = Runnable {
@@ -101,15 +102,16 @@ class AidlBillingBridge(
         mainHandler.postDelayed(connectTimeout, CONNECT_TIMEOUT_MS)
     }
 
-    override fun launchPurchase(sku: String, developerPayload: String?, onResult: (String) -> Unit) {
+    override fun launchPurchase(sku: String, developerPayload: String?, onResult: (String) -> Unit, subscription: Boolean) {
+        if (pendingCallback != null || pendingRestore != null) { onResult("""{"status":"error","reason":"busy"}"""); return }
         pendingSku = sku
         pendingPayload = developerPayload
         pendingCallback = onResult
         ensureConnected {
             val svc = service ?: return@ensureConnected failPending("store_unavailable")
-            if (store.modernBuyIntent && launchModernBuyIntent(svc, sku, developerPayload)) return@ensureConnected
+            if (!subscription && store.modernBuyIntent && launchModernBuyIntent(svc, sku, developerPayload)) return@ensureConnected
             val buyIntentBundle = runCatching {
-                svc.getBuyIntent(API_VERSION, activity.packageName, sku, "inapp", developerPayload)
+                svc.getBuyIntent(API_VERSION, activity.packageName, sku, if (subscription) "subs" else "inapp", developerPayload)
             }.getOrNull() ?: return@ensureConnected failPending("buy_intent_call_failed")
 
             val responseCode = buyIntentBundle.getInt("RESPONSE_CODE", -1)
@@ -156,6 +158,37 @@ class AidlBillingBridge(
         return true
     }
 
+    override fun restorePurchases(onResult: (String) -> Unit) {
+        if (pendingCallback != null || pendingRestore != null) { onResult("""{"status":"error"}"""); return }
+        pendingRestore = onResult
+        ensureConnected {
+            val svc = service ?: run { pendingRestore = null; onResult("""{"status":"error"}"""); return@ensureConnected }
+            val purchases = org.json.JSONArray()
+            var cursor: String? = null
+            val seen = mutableSetOf<String>()
+            var valid = true
+            do {
+                val page = runCatching { svc.getPurchases(API_VERSION, activity.packageName, "subs", cursor) }.getOrNull()
+                if (page?.getInt("RESPONSE_CODE", -1) != 0) { valid = false; break }
+                val records = page.getStringArrayList("INAPP_PURCHASE_DATA_LIST")
+                if (records == null) { valid = false; break }
+                for (raw in records) {
+                    val entry = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: continue
+                    val sku = entry.optString("productId")
+                    val token = entry.optString("purchaseToken")
+                    val payload = entry.optString("developerPayload")
+                    if (sku.isNotBlank() && token.isNotBlank() && payload.matches(Regex("[0-9a-f]{64}")))
+                        purchases.put(org.json.JSONObject().put("sku", sku).put("purchaseToken", token).put("developerPayload", payload))
+                    if (purchases.length() > 50) { valid = false; break }
+                }
+                cursor = page.getString("INAPP_CONTINUATION_TOKEN")
+                if (cursor != null && !seen.add(cursor)) valid = false
+            } while (valid && !cursor.isNullOrEmpty())
+            pendingRestore = null
+            onResult(if (valid) """{"status":"ready","purchases":$purchases}""" else """{"status":"error"}""")
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         if (requestCode != REQUEST_CODE) return false
         val sku = pendingSku
@@ -190,6 +223,8 @@ class AidlBillingBridge(
     }
 
     private fun failPending(reason: String) {
+        pendingRestore?.invoke("""{"status":"error"}""")
+        pendingRestore = null
         resolvePending(
             """{"status":"error","channel":"${store.channel}","reason":"$reason","sku":"${pendingSku.orEmpty()}"}""",
         )

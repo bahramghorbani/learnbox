@@ -6,10 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { guardForcedTeardown } from './support/forced-teardown-guard';
 import {
   initiateNativeSubscription,
+  readNativeSubscriptionOffers,
   verifyNativeSubscription,
   reconcileNativeSubscriptions,
 } from '../lib/store-native-subscription';
 import type { StoreIabReceiptOutcome } from '../lib/myket-iab';
+import { createNativePurchaseBinding } from '../lib/store-iab-purchase';
+import { readSubscriptionStore } from '../lib/store-subscription';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url && process.env.CI) throw new Error('TEST_DATABASE_URL required');
@@ -21,6 +24,11 @@ const p180 = '33333333-3333-4333-8333-333333333333';
 const p365 = '44444444-4444-4444-8444-444444444444';
 let root: Pool, pool: Pool;
 let bazaarPayload = '';
+// Pre-gate iOS term: initiate now refuses sibapp, but already-sold terms must still verify/reconcile.
+const legacySibappOffer = async (user: string) => ({
+  sku: 'sibapp-sub-365',
+  developerPayload: await createNativePurchaseBinding(pool, user, 'sibapp', 'sibapp-sub-365'),
+});
 const oldSales = process.env.LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED;
 const oldAccess = process.env.LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED;
 const starts = new Date(Date.now() - 86400000).toISOString();
@@ -97,6 +105,12 @@ suite('native subscription settlement (isolated PostgreSQL, synthetic verified r
     expect((await initiateNativeSubscription(pool, alice, 'cafe_bazaar', 180))?.sku).toBe(
       'lb.sub.180',
     );
+    expect(await readNativeSubscriptionOffers(pool, 'cafe_bazaar', alice)).toEqual([
+      { durationDays: 180, amountTomans: 550000 },
+    ]);
+    // iOS has no bound restore yet: fail closed even though a confirmed catalog row exists.
+    expect(await readNativeSubscriptionOffers(pool, 'sibapp', alice)).toEqual([]);
+    expect(await initiateNativeSubscription(pool, alice, 'sibapp', 365)).toBeNull();
   });
   it('issues only a verified exact 180-day period, never a permanent pack grant; rejects replay and wrong user', async () => {
     const offer = (await initiateNativeSubscription(pool, alice, 'cafe_bazaar', 180))!;
@@ -182,7 +196,7 @@ suite('native subscription settlement (isolated PostgreSQL, synthetic verified r
     ).toBe('refunded');
   });
   it('settles an independent 365-day Sibapp token and refuses a wrong package', async () => {
-    const offer = (await initiateNativeSubscription(pool, bob, 'sibapp', 365))!;
+    const offer = (await legacySibappOffer(bob))!;
     expect(
       await verify('sibapp', bob, 'unknown-sku', 'other-package', offer.developerPayload),
     ).toBe('unknown_sku');
@@ -285,7 +299,7 @@ suite('native subscription settlement (isolated PostgreSQL, synthetic verified r
     ).toEqual({ checked: 0, revoked: 0 });
   });
   it('retries an active subscription after more than five inconclusive/provider-error checks', async () => {
-    const offer = (await initiateNativeSubscription(pool, bob, 'sibapp', 365))!;
+    const offer = (await legacySibappOffer(bob))!;
     const token = 'retry-after-five';
     expect(await verify('sibapp', bob, offer.sku, token, offer.developerPayload)).toBe('verified');
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -336,5 +350,14 @@ suite('native subscription settlement (isolated PostgreSQL, synthetic verified r
     ).toHaveLength(0);
     await pool.query(migration);
     expect(await constraint()).toEqual([{ convalidated: true }]);
+  });
+  it('reads only the authenticated learner periods including source, expiry and refund', async () => {
+    const own = await readSubscriptionStore(pool, alice);
+    const other = await readSubscriptionStore(pool, bob);
+    expect(own.periods.some((period) => period.provider === 'cafe_bazaar')).toBe(true);
+    expect(own.periods.every((period) => typeof period.expiresAt === 'string')).toBe(true);
+    expect(other.periods.some((period) => period.provider === 'cafe_bazaar')).toBe(false);
+    expect(other.periods.some((period) => period.revokedAt !== null)).toBe(true);
+    expect((await readSubscriptionStore(pool, 'invalid-user')).periods).toEqual([]);
   });
 });
