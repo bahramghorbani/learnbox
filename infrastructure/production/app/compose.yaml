@@ -17,6 +17,7 @@ services:
         # The Profile support entry is compiled into the client artifact; runtime configuration
         # alone cannot make it visible.
         NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED: ${NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED:-false}
+        NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED: ${NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED:-false}
         # LB-B19: public half of the Push VAPID keypair. Not a secret; the matching private key
         # lives only with the notification-worker service.
         NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
@@ -44,6 +45,8 @@ services:
       # Temporary account rights require migrations 0073/0074 and separate activation approval.
       LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED: ${LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED:-false}
       LEARNBOX_SUBSCRIPTION_SALES_ENABLED: ${LEARNBOX_SUBSCRIPTION_SALES_ENABLED:-false}
+      # Native-store (Cafe Bazaar) subscriptions; also needs LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED.
+      LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED: ${LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED:-false}
       # Machine reconciliation is separately activated; retained-claim checks also require 0076.
       LEARNBOX_COMMERCE_RECONCILE_ENABLED: ${LEARNBOX_COMMERCE_RECONCILE_ENABLED:-false}
       LEARNBOX_COMMERCE_RECONCILE_TOKEN: ${LEARNBOX_COMMERCE_RECONCILE_TOKEN:-}

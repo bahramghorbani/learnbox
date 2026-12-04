@@ -42,8 +42,9 @@ const termToleranceMs = 3600000;
 const dateFormat = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/;
 
 export function nativeSubscriptionLaunchReady(): boolean {
-  // Provider-verified payload and expiry fields have not been confirmed on a real purchase.
-  return false;
+  // Cafe Bazaar's subscription receipt (term + autoRenewing) and paired payload were confirmed on a
+  // real developer-test purchase on 2026-12-04. Opened by the owner; the env flags still decide.
+  return true;
 }
 
 export function nativeSubscriptionEnabled(): boolean {
