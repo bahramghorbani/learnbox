@@ -126,6 +126,23 @@ suite('native subscription settlement (isolated PostgreSQL, synthetic verified r
         expiresAt: expiry(365),
       }),
     ).toBe('invalid_term');
+    const edge = (ms: number) => new Date(Date.parse(starts) + 180 * 86400000 + ms).toISOString();
+    expect(
+      await verify('cafe_bazaar', alice, offer.sku, 'over-tolerance', offer.developerPayload, {
+        status: 'paid',
+        developerPayload: offer.developerPayload,
+        startsAt: starts,
+        expiresAt: edge(3600001),
+      }),
+    ).toBe('invalid_term');
+    expect(
+      await verify('cafe_bazaar', alice, offer.sku, 'under-tolerance', offer.developerPayload, {
+        status: 'paid',
+        developerPayload: offer.developerPayload,
+        startsAt: starts,
+        expiresAt: edge(-3600001),
+      }),
+    ).toBe('invalid_term');
     expect(
       await verify('cafe_bazaar', alice, offer.sku, 'missing-expiry', offer.developerPayload, {
         status: 'paid',

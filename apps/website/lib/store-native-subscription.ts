@@ -37,6 +37,8 @@ const channel: Record<NativeProvider, string> = {
 };
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const nonceFormat = /^[0-9a-f]{64}$/;
+// Owner-approved 2026-12-04: Bazaar's real term can differ slightly from the nominal days (a 5-minute test plan began as 10); the grant still uses the provider's own expiry.
+const termToleranceMs = 3600000;
 const dateFormat = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/;
 
 export function nativeSubscriptionLaunchReady(): boolean {
@@ -197,7 +199,7 @@ export async function verifyNativeSubscription(
     !Number.isFinite(starts) ||
     !Number.isFinite(expires) ||
     expires <= Date.now() ||
-    expires - starts !== mapping.duration_days * 86400000
+    Math.abs(expires - starts - mapping.duration_days * 86400000) > termToleranceMs
   )
     return 'invalid_term';
   const processedAfterRace = async (): Promise<Outcome> => {
