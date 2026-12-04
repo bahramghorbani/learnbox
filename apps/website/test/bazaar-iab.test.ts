@@ -134,6 +134,12 @@ describe('Cafe Bazaar subscription verifier', () => {
     expect((await run(answer).result).status).toBe('error');
   });
 
+  it('reports a refunded paired purchase so reconciliation can revoke', async () => {
+    expect(
+      await run(json(200, sub), json(200, { purchaseState: 1, developerPayload: payload })).result,
+    ).toEqual({ status: 'refunded' });
+  });
+
   it('treats not_found as not paid and a missing payload as an error', async () => {
     expect(await run(json(404, { error: 'not_found' })).result).toEqual({ status: 'not_paid' });
     expect((await run(json(200, sub), json(200, { purchaseState: 0 })).result).status).toBe(

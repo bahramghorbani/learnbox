@@ -171,6 +171,7 @@ export function createBazaarSubscriptionVerifier(
           return { status: 'error' };
         // The developerPayload is not in this response; the paired inapp lookup supplies it.
         const paired = await createBazaarVerifier(config, fetchImpl, now)({ sku, purchaseToken });
+        if (paired.status === 'refunded') return { status: 'refunded' };
         if (paired.status !== 'paid' || !paired.developerPayload) return { status: 'error' };
         return {
           status: 'paid',
