@@ -18,7 +18,7 @@ class WebNavigationPolicyTest {
             "https://evil@example.com",
             "not a url",
         ).forEach { url ->
-            assertFalse(WebNavigationPolicy.staysInLearnerWebView(url), url)
+            assertFalse(url, WebNavigationPolicy.staysInLearnerWebView(url))
         }
     }
 }

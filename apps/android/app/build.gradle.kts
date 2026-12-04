@@ -13,8 +13,8 @@ android {
         targetSdk = 34
         // M0: starting point only. See docs/release/VERSIONING.md "Android releases" for the
         // real source of truth once this leaves the prototype stage.
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.1.4"
     }
 
     // M2: release signing reads from env vars, never committed. The keystore itself lives
