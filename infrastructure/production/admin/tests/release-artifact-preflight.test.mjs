@@ -75,6 +75,7 @@ if [ "$command" = image ] && [ "$1" = inspect ]; then
     *'io.learnbox.release.session_expiry_ux'*) echo true ;;
     *'io.learnbox.release.binary_review_ui'*) echo true ;;
     *'io.learnbox.release.support_tickets_ui'*) [ "\${FAKE_SUPPORT_TICKETS_UI:-false}" = true ] && echo true ;;
+    *'io.learnbox.release.native_subscriptions_ui'*) [ "\${FAKE_NATIVE_SUBSCRIPTIONS_UI:-false}" = true ] && echo true ;;
     *'range .Config.Env'*) printf 'APP_SOURCE_SHA=%s\\nNODE_ENV=production\\n' "$source_sha" ;;
   esac
   exit 0
@@ -192,6 +193,7 @@ test('ordinary builds are explicitly development-only', () => {
       FAKE_CANDIDATE_SOURCE: developmentSource,
       FAKE_PACKAGE_SHA: developmentPackageHash,
       FAKE_SUPPORT_TICKETS_UI: 'true',
+      FAKE_NATIVE_SUBSCRIPTIONS_UI: 'true',
     },
     encoding: 'utf8',
   });
