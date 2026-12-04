@@ -70,7 +70,7 @@ export function SubscriptionCatalogCard({
   }
 
   async function confirm() {
-    if (!usable || busy) return;
+    if (!usable || !term || busy) return;
     const csrf = readCsrfToken();
     if (!csrf) {
       setMessage('نشان امنیتی در دسترس نیست؛ صفحه را تازه کنید.');
@@ -88,7 +88,7 @@ export function SubscriptionCatalogCard({
           'x-learnbox-csrf-token': csrf,
           'idempotency-key': pendingKey.current,
         },
-        body: JSON.stringify({ durationDays }),
+        body: JSON.stringify({ durationDays, revision: term.revision }),
       });
       if (!response.ok) {
         if (response.status === 409) pendingKey.current = null;

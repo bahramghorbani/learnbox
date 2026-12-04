@@ -88,11 +88,15 @@ export class PostgresSubscriptionCatalogStore {
 
   async confirm(input: {
     durationDays: unknown;
+    revision: unknown;
     requestId: string;
     actorUserId: string;
   }): Promise<SubscriptionCatalogConfirmResult> {
     if (
       (input.durationDays !== 180 && input.durationDays !== 365) ||
+      typeof input.revision !== 'number' ||
+      !Number.isInteger(input.revision) ||
+      input.revision < 1 ||
       !uuid.test(input.requestId) ||
       !uuid.test(input.actorUserId)
     )
@@ -100,8 +104,8 @@ export class PostgresSubscriptionCatalogStore {
     const client = await this.pool.connect();
     try {
       const result = await client.query(
-        'SELECT * FROM admin_confirm_native_subscription_sku($1,$2,$3,$4)',
-        [input.durationDays, input.requestId, input.actorUserId, REASON],
+        'SELECT * FROM admin_confirm_native_subscription_sku($1,$2,$3,$4,$5)',
+        [input.durationDays, input.revision, input.requestId, input.actorUserId, REASON],
       );
       return { status: 'confirmed', sku: String(result.rows[0].sku_id) };
     } catch (error) {

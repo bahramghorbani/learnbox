@@ -80,8 +80,11 @@ export function createSubscriptionCatalogRoutes(dependencies: Dependencies) {
       const body = await readBody(request);
       if (
         !body ||
-        Object.keys(body).some((key) => key !== 'durationDays') ||
-        (body.durationDays !== 180 && body.durationDays !== 365)
+        Object.keys(body).some((key) => key !== 'durationDays' && key !== 'revision') ||
+        (body.durationDays !== 180 && body.durationDays !== 365) ||
+        typeof body.revision !== 'number' ||
+        !Number.isInteger(body.revision) ||
+        body.revision < 1
       )
         return json({ code: 'invalid_request' }, 400);
       const requestId = request.headers.get('idempotency-key') ?? '';
@@ -89,6 +92,7 @@ export function createSubscriptionCatalogRoutes(dependencies: Dependencies) {
       try {
         const result = await dependencies.store!.confirm({
           durationDays: body.durationDays,
+          revision: body.revision,
           requestId,
           actorUserId: active.userId,
         });

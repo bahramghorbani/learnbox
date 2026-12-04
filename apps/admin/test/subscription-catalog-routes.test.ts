@@ -36,7 +36,10 @@ function sessions(recent = true) {
     touchSession: async () => true,
   };
 }
-function request(body: unknown = { durationDays: 180 }, headers: Record<string, string> = {}) {
+function request(
+  body: unknown = { durationDays: 180, revision: 1 },
+  headers: Record<string, string> = {},
+) {
   return new Request(`${config.origin}/api/store/subscription-catalog`, {
     method: 'POST',
     headers: {
@@ -84,8 +87,12 @@ describe('subscription catalog routes', () => {
       (await routes.POST(request({ durationDays: 180 }, { 'x-learnbox-csrf-token': 'bad' })))
         .status,
     ).toBe(400);
-    expect((await routes.POST(request({ durationDays: 180, sku: 'foreign' }))).status).toBe(400);
-    expect((await routes.POST(request({ durationDays: 181 }))).status).toBe(400);
+    expect(
+      (await routes.POST(request({ durationDays: 180, revision: 1, sku: 'foreign' }))).status,
+    ).toBe(400);
+    expect((await routes.POST(request({ durationDays: 181, revision: 1 }))).status).toBe(400);
+    expect((await routes.POST(request({ durationDays: 180 }))).status).toBe(400);
+    expect((await routes.POST(request({ durationDays: 180, revision: 0 }))).status).toBe(400);
     expect(
       (await routes.POST(request({ durationDays: 180 }, { 'idempotency-key': 'bad' }))).status,
     ).toBe(400);
@@ -106,12 +113,13 @@ describe('subscription catalog routes', () => {
         'x-learnbox-csrf-token': csrf,
         'idempotency-key': key,
       },
-      body: JSON.stringify({ durationDays: 180, padding: 'x'.repeat(5000) }),
+      body: JSON.stringify({ durationDays: 180, revision: 1, padding: 'x'.repeat(5000) }),
     });
     expect((await routes.POST(huge)).status).toBe(400);
     expect((await routes.POST(request())).status).toBe(200);
     expect(d.store.confirm).toHaveBeenCalledWith({
       durationDays: 180,
+      revision: 1,
       requestId: key,
       actorUserId: actor,
     });

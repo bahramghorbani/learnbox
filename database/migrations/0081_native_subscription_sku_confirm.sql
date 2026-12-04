@@ -32,7 +32,7 @@ REVOKE ALL ON FUNCTION public.admin_list_native_subscription_catalog(UUID) FROM 
 
 -- Same trust boundary as admin_set_subscription_price (0072): the HTTP layer binds actor to a session.
 CREATE OR REPLACE FUNCTION public.admin_confirm_native_subscription_sku(
-  term_days INTEGER, request_id UUID, actor UUID, change_reason TEXT
+  term_days INTEGER, expected_revision INTEGER, request_id UUID, actor UUID, change_reason TEXT
 ) RETURNS SETOF public.native_subscription_catalog
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -44,8 +44,8 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.admin_role_assignments WHERE user_id = actor AND role = 'super_admin') THEN
     RAISE EXCEPTION 'super_admin required' USING ERRCODE = '42501';
   END IF;
-  IF term_days IS NULL OR term_days NOT IN (180,365) OR request_id IS NULL
-     OR change_reason IS NULL OR char_length(btrim(change_reason)) NOT BETWEEN 3 AND 300 THEN
+  IF term_days IS NULL OR term_days NOT IN (180,365) OR expected_revision IS NULL OR expected_revision < 1
+     OR request_id IS NULL OR change_reason IS NULL OR char_length(btrim(change_reason)) NOT BETWEEN 3 AND 300 THEN
     RAISE EXCEPTION 'invalid subscription sku confirmation' USING ERRCODE = '22023';
   END IF;
   -- Share 0072's per-term lock: confirmation cannot race a new immutable price revision.
@@ -54,6 +54,7 @@ BEGIN
    WHERE entity_id = request_id AND action = 'native_subscription.sku_confirmed';
   IF FOUND THEN
     IF audit.actor_user_id <> actor OR (audit.metadata->>'duration_days')::INTEGER <> term_days
+       OR (audit.metadata->>'revision')::INTEGER <> expected_revision
        OR audit.metadata->>'reason' <> btrim(change_reason) THEN
       RAISE EXCEPTION 'idempotency payload mismatch' USING ERRCODE = '23505';
     END IF;
@@ -63,7 +64,7 @@ BEGIN
   END IF;
   SELECT * INTO version FROM public.subscription_price_versions
    WHERE duration_days = term_days ORDER BY revision DESC LIMIT 1;
-  IF NOT FOUND THEN
+  IF NOT FOUND OR version.revision <> expected_revision THEN
     RAISE EXCEPTION 'price changed; reload before confirming' USING ERRCODE = '40001';
   END IF;
   derived := 'learnbox.sub.d' || term_days || '.r' || version.revision;
@@ -74,6 +75,10 @@ BEGIN
     IF mapped.sku_id <> derived THEN
       RAISE EXCEPTION 'price version already mapped to another sku' USING ERRCODE = '23505';
     END IF;
+    INSERT INTO public.audit_logs(actor_user_id, action, entity_type, entity_id, metadata)
+      VALUES (actor, 'native_subscription.sku_confirmed', 'native_subscription_sku', request_id,
+        jsonb_build_object('duration_days', term_days, 'revision', version.revision, 'sku', derived,
+          'price_tomans', version.price_tomans, 'reason', btrim(change_reason)));
     RETURN NEXT mapped;
     RETURN;
   END IF;
@@ -86,7 +91,7 @@ BEGIN
   RETURN NEXT mapped;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.admin_confirm_native_subscription_sku(INTEGER,UUID,UUID,TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_confirm_native_subscription_sku(INTEGER,INTEGER,UUID,UUID,TEXT) FROM PUBLIC;
 
 DO $$
 BEGIN
@@ -94,12 +99,12 @@ BEGIN
     -- 0079 gave admin read-only access for the existing reader; DML is never granted.
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.native_subscription_catalog FROM learnbox_admin;
     GRANT EXECUTE ON FUNCTION public.admin_list_native_subscription_catalog(UUID) TO learnbox_admin;
-    GRANT EXECUTE ON FUNCTION public.admin_confirm_native_subscription_sku(INTEGER,UUID,UUID,TEXT) TO learnbox_admin;
+    GRANT EXECUTE ON FUNCTION public.admin_confirm_native_subscription_sku(INTEGER,INTEGER,UUID,UUID,TEXT) TO learnbox_admin;
   END IF;
   IF EXISTS (SELECT FROM pg_roles WHERE rolname='learnbox_app') THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.native_subscription_catalog FROM learnbox_app;
     REVOKE ALL ON FUNCTION public.admin_list_native_subscription_catalog(UUID) FROM learnbox_app;
-    REVOKE ALL ON FUNCTION public.admin_confirm_native_subscription_sku(INTEGER,UUID,UUID,TEXT) FROM learnbox_app;
+    REVOKE ALL ON FUNCTION public.admin_confirm_native_subscription_sku(INTEGER,INTEGER,UUID,UUID,TEXT) FROM learnbox_app;
   END IF;
   IF EXISTS (SELECT FROM pg_roles WHERE rolname='learnbox_migrator') THEN
     GRANT SELECT ON public.native_subscription_catalog TO learnbox_migrator;

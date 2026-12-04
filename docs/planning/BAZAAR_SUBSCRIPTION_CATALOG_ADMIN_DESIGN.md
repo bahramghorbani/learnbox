@@ -1,6 +1,6 @@
 # Admin: Cafe Bazaar subscription catalog (design, pre-implementation)
 
-Status: DESIGN. Nothing here is implemented, enabled or validated against Bazaar.
+Status: IMPLEMENTED (dormant, flag off); not validated against Bazaar.
 
 ## Findings that shape the design
 
@@ -37,8 +37,8 @@ sale/flag, changing prices, Android/website code.
 
 ## Server design
 
-- Migration `0081`: `admin_confirm_native_subscription_sku(provider, sku, price_version_id,
-request_id, actor, reason)` `SECURITY DEFINER`, `search_path` pinned, REVOKE PUBLIC, GRANT only to
+- Migration `0081`: `admin_confirm_native_subscription_sku(term_days, expected_revision, request_id,
+actor, change_reason)` `SECURITY DEFINER`, `search_path` pinned, REVOKE PUBLIC, GRANT only to
   `learnbox_admin`; no table DML grant to admin. Checks inside the function (not in the HTTP layer):
   - actor has `super_admin` (price writers and SKU confirmers are the same role; permanent-pack
     publishers are not enough because this makes money flow);
@@ -58,7 +58,7 @@ request_id, actor, reason)` `SECURITY DEFINER`, `search_path` pinned, REVOKE PUB
   price. Generated server-side; the confirm endpoint takes the term, NOT a free-text SKU, so an
   operator cannot map a typo'd or foreign id.
 - Routes: `GET /api/store/subscription-catalog` (list), `GET ...?term=180|365` (sheet text),
-  `POST /api/store/subscription-catalog` (confirm). Same guards as `subscription-prices`:
+  `POST /api/store/subscription-catalog` (confirm with term and expected revision). Same guards as `subscription-prices`:
   flag, session, CSRF, trusted-origin, `recent` step-up (428), bounded body, strict key allowlist,
   idempotency-key UUID, `Cache-Control: no-store`, 404 when the flag is off.
 - No `confirmed=false` rows and no un-confirm action in this PR. Retiring a SKU is a separate
