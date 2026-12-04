@@ -48,7 +48,8 @@ BEGIN
      OR change_reason IS NULL OR char_length(btrim(change_reason)) NOT BETWEEN 3 AND 300 THEN
     RAISE EXCEPTION 'invalid subscription sku confirmation' USING ERRCODE = '22023';
   END IF;
-  PERFORM pg_advisory_xact_lock(7201, term_days);
+  -- Share 0072's per-term lock: confirmation cannot race a new immutable price revision.
+  PERFORM pg_advisory_xact_lock(7200, term_days);
   SELECT * INTO audit FROM public.audit_logs
    WHERE entity_id = request_id AND action = 'native_subscription.sku_confirmed';
   IF FOUND THEN
