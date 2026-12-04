@@ -7,7 +7,7 @@ import {
   reconcileDeletedPurchaseClaims,
 } from '../../../../../lib/store-purchase';
 import { zarinpalProviderFromEnvironment } from '../../../../../lib/zarinpal-config';
-import { bazaarVerifierFromEnvironment } from '../../../../../lib/bazaar-iab';
+import { bazaarSubscriptionVerifierFromEnvironment } from '../../../../../lib/bazaar-iab';
 import { sibappVerifierFromEnvironment } from '../../../../../lib/sibapp-iab';
 import {
   reconcileNativeSubscriptions,
@@ -46,7 +46,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const zarinpal = zarinpalProviderFromEnvironment(process.env);
   const native = nativeSubscriptionEnabled();
-  const bazaar = native ? bazaarVerifierFromEnvironment() : null;
+  const bazaar = native ? bazaarSubscriptionVerifierFromEnvironment() : null;
   const sibapp = native ? sibappVerifierFromEnvironment() : null;
   if ((!zarinpal && !bazaar && !sibapp) || !process.env.DATABASE_URL) {
     return Response.json({ error: 'unavailable' }, { status: 503, headers });
