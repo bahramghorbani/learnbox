@@ -155,7 +155,7 @@ test('the native subscription entry is a build flag; the server gates stay runti
   assert.match(releaseMatrix, /^NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED=true$/m);
   assert.equal(service.environment.LEARNBOX_SUBSCRIPTION_SALES_ENABLED, 'false');
   assert.equal(service.environment.LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED, 'false');
-  assert.equal(service.environment.LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED, undefined);
+  assert.equal(service.environment.LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED, 'false');
 });
 
 test('release builds carry the daily-reminder push key and the build refuses to run without it', () => {
