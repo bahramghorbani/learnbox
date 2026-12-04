@@ -118,6 +118,7 @@ test('the client flag matrix is wired as build args with the released values', (
     NEXT_PUBLIC_LEARNBOX_SESSION_EXPIRY_UX: 'true',
     NEXT_PUBLIC_LEARNBOX_BINARY_REVIEW_UI: 'false',
     NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED: 'false',
+    NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED: 'false',
   };
 
   for (const [flag, value] of Object.entries(released)) {
@@ -145,6 +146,16 @@ test('the support-ticket Profile entry needs both an explicit public build flag 
   );
   assert.match(releaseMatrix, /^NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED=true$/m);
   assert.match(buildScript, /SUPPORT_TICKETS_ENABLED/);
+});
+
+test('the native subscription entry is a build flag; the server gates stay runtime and default off', () => {
+  const service = renderedCompose().services['learner-app'];
+  const releaseMatrix = readFileSync(resolve(appInfrastructure, 'release-build.env'), 'utf8');
+  assert.equal(service.build.args.NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED, 'false');
+  assert.match(releaseMatrix, /^NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED=true$/m);
+  assert.equal(service.environment.LEARNBOX_SUBSCRIPTION_SALES_ENABLED, 'false');
+  assert.equal(service.environment.LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED, 'false');
+  assert.equal(service.environment.LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED, undefined);
 });
 
 test('release builds carry the daily-reminder push key and the build refuses to run without it', () => {

@@ -58,6 +58,8 @@ ARG NEXT_PUBLIC_LEARNBOX_BINARY_REVIEW_UI=false
 # Support tickets are intentionally exposed from the authenticated Profile screen only. Like the
 # other public flags, this must be set while building: a runtime variable cannot reveal it later.
 ARG NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED=false
+# Native-shell subscription entry point. A build-time flag: the client hides the screen without it. The server (LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED + launch gate) still decides whether any purchase works.
+ARG NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED=false
 # LB-B19: the public VAPID key the browser needs to create a Push subscription. Not a secret —
 # only the matching private key (held by the notification-worker service, never shipped here)
 # can actually send a push with it.
@@ -68,6 +70,7 @@ ENV NEXT_PUBLIC_LEARNBOX_SESSION_EXPIRY_UX=$NEXT_PUBLIC_LEARNBOX_SESSION_EXPIRY_
 ENV NEXT_PUBLIC_LEARNBOX_SERVER_SESSION_PLAN=$NEXT_PUBLIC_LEARNBOX_SERVER_SESSION_PLAN
 ENV NEXT_PUBLIC_LEARNBOX_BINARY_REVIEW_UI=$NEXT_PUBLIC_LEARNBOX_BINARY_REVIEW_UI
 ENV NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED=$NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED
+ENV NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED=$NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED
 ENV NEXT_PUBLIC_VAPID_PUBLIC_KEY=$NEXT_PUBLIC_VAPID_PUBLIC_KEY
 
 RUN pnpm --filter @learnbox/website build
@@ -93,6 +96,7 @@ ARG NEXT_PUBLIC_LEARNBOX_GOAL_UX_REMOVED
 ARG NEXT_PUBLIC_LEARNBOX_SESSION_EXPIRY_UX
 ARG NEXT_PUBLIC_LEARNBOX_BINARY_REVIEW_UI
 ARG NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED
+ARG NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED
 LABEL org.opencontainers.image.revision="${APP_SOURCE_SHA}"
 LABEL org.opencontainers.image.title="learnbox-app"
 # Public build-time configuration is artifact identity. Keep it inspectable for the next release's
@@ -104,6 +108,7 @@ LABEL io.learnbox.release.goal_ux_removed="${NEXT_PUBLIC_LEARNBOX_GOAL_UX_REMOVE
 LABEL io.learnbox.release.session_expiry_ux="${NEXT_PUBLIC_LEARNBOX_SESSION_EXPIRY_UX}"
 LABEL io.learnbox.release.binary_review_ui="${NEXT_PUBLIC_LEARNBOX_BINARY_REVIEW_UI}"
 LABEL io.learnbox.release.support_tickets_ui="${NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED}"
+LABEL io.learnbox.release.native_subscriptions_ui="${NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED}"
 ENV APP_SOURCE_SHA=${APP_SOURCE_SHA}
 
 RUN groupadd --system --gid 1001 nodejs \

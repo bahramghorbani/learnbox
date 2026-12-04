@@ -17,6 +17,7 @@ services:
         # The Profile support entry is compiled into the client artifact; runtime configuration
         # alone cannot make it visible.
         NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED: ${NEXT_PUBLIC_LEARNBOX_SUPPORT_TICKETS_ENABLED:-false}
+        NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED: ${NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED:-false}
         # LB-B19: public half of the Push VAPID keypair. Not a secret; the matching private key
         # lives only with the notification-worker service.
         NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}

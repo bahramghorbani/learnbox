@@ -32,7 +32,7 @@ describe('native subscription offers boundary', () => {
     );
     vi.stubEnv('LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED', 'true');
     vi.stubEnv('LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED', 'true');
-    mocks.ready.mockReturnValue(true); // Protocol only; real gate remains unconditionally false.
+    mocks.ready.mockReturnValue(true);
     mocks.auth.mockResolvedValue({ subject: '11111111-1111-4111-8111-111111111111' });
     mocks.offers.mockResolvedValue([{ durationDays: 180, amountTomans: 550000 }]);
   });

@@ -5,7 +5,7 @@ vi.mock('../lib/learner-auth', () => ({ authenticateLearner: mocks.auth }));
 vi.mock('../lib/mutation-guard', () => ({ guardMutation: () => null }));
 vi.mock('../lib/store-native-subscription', async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  nativeSubscriptionLaunchReady: () => true, // Protocol only; real gate remains unconditionally false.
+  nativeSubscriptionLaunchReady: () => true,
 }));
 vi.mock('../lib/store-iab-purchase', () => ({
   iabStores: {
