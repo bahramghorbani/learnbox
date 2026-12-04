@@ -1,3 +1,4 @@
+import { bazaarSubscriptionVerifierFromEnvironment } from '../../../../../../../lib/bazaar-iab';
 import { Pool } from 'pg';
 import { authenticateLearner } from '../../../../../../../lib/learner-auth';
 import { guardMutation } from '../../../../../../../lib/mutation-guard';
@@ -28,7 +29,10 @@ export async function POST(
   const store = Object.hasOwn(iabStores, slug) ? iabStores[slug] : undefined;
   if (!store || store.provider === 'myket' || !nativeSubscriptionProviderSupported(store.provider))
     return Response.json({ error: 'notFound' }, { status: 404, headers });
-  const configured = store.verifierFromEnvironment();
+  const configured =
+    store.provider === 'cafe_bazaar'
+      ? bazaarSubscriptionVerifierFromEnvironment()
+      : store.verifierFromEnvironment();
   if (!configured || !process.env.DATABASE_URL)
     return Response.json({ error: 'unavailable' }, { status: 503, headers });
   let body: { sku?: unknown; purchaseToken?: unknown; developerPayload?: unknown };

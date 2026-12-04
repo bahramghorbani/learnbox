@@ -23,7 +23,7 @@ vi.mock('../lib/store-purchase', () => ({
   reconcileDeletedPurchaseClaims: mocks.claims,
 }));
 vi.mock('../lib/zarinpal-config', () => ({ zarinpalProviderFromEnvironment: mocks.provider }));
-vi.mock('../lib/bazaar-iab', () => ({ bazaarVerifierFromEnvironment: mocks.bazaar }));
+vi.mock('../lib/bazaar-iab', () => ({ bazaarSubscriptionVerifierFromEnvironment: mocks.bazaar }));
 vi.mock('../lib/sibapp-iab', () => ({ sibappVerifierFromEnvironment: mocks.sibapp }));
 vi.mock('../lib/store-native-subscription', () => ({
   nativeSubscriptionEnabled: mocks.nativeEnabled,

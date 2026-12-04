@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createBazaarVerifier, readBazaarConfig } from '../lib/bazaar-iab';
+import {
+  createBazaarSubscriptionVerifier,
+  createBazaarVerifier,
+  readBazaarConfig,
+} from '../lib/bazaar-iab';
 
 const config = {
   clientId: 'cid',
@@ -78,6 +82,62 @@ describe('Cafe Bazaar receipt verifier', () => {
     ).toBeNull();
     expect(readBazaarConfig({ ...env, LEARNBOX_BAZAAR_ENABLED: 'true' })?.packageName).toBe(
       'ir.learnbox.app',
+    );
+  });
+});
+
+describe('Cafe Bazaar subscription verifier', () => {
+  let n = 100;
+  // Shape taken from a real 5-minute developer-test purchase (token and payload redacted).
+  const sub = { initiationTimestampMsec: 1796402873915, validUntilTimestampMsec: 1796403473915 };
+  const payload = 'a'.repeat(64);
+  function run(...answers: Response[]) {
+    let tokens = 0;
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL) =>
+      String(url).endsWith('/auth/token/')
+        ? json(200, { access_token: `tok${(tokens += 1)}` })
+        : answers.shift()!,
+    );
+    return {
+      fetchImpl,
+      result: createBazaarSubscriptionVerifier(
+        { ...config, refreshToken: `rs${(n += 1)}` },
+        fetchImpl as unknown as typeof fetch,
+      )({ sku: 'learnbox.sub.d180.r1', purchaseToken: 'pt1' }),
+    };
+  }
+
+  it('turns the provider term into ISO bounds and keeps the binding payload', async () => {
+    const { fetchImpl, result } = run(
+      json(200, sub),
+      json(200, { purchaseState: 0, developerPayload: payload }),
+    );
+    expect(await result).toEqual({
+      status: 'paid',
+      developerPayload: payload,
+      startsAt: '2026-12-04T16:47:53.915Z',
+      expiresAt: '2026-12-04T16:57:53.915Z',
+    });
+    const [url] = fetchImpl.mock.calls[1] as unknown as [string];
+    expect(url).toContain(
+      '/api/applications/ir.learnbox.app/subscriptions/learnbox.sub.d180.r1/purchases/pt1/',
+    );
+  });
+
+  it.each([
+    ['missing bounds', json(200, {})],
+    ['end before start', json(200, { initiationTimestampMsec: 5, validUntilTimestampMsec: 1 })],
+    ['non-numeric bound', json(200, { initiationTimestampMsec: 'x', validUntilTimestampMsec: 9 })],
+    ['unknown 404', json(404, { error: 'other' })],
+    ['server error', json(500, {})],
+  ])('never grants on %s', async (_name, answer) => {
+    expect((await run(answer).result).status).toBe('error');
+  });
+
+  it('treats not_found as not paid and a missing payload as an error', async () => {
+    expect(await run(json(404, { error: 'not_found' })).result).toEqual({ status: 'not_paid' });
+    expect((await run(json(200, sub), json(200, { purchaseState: 0 })).result).status).toBe(
+      'error',
     );
   });
 });
