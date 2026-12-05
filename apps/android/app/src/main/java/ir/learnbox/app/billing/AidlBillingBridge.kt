@@ -109,7 +109,9 @@ class AidlBillingBridge(
         pendingCallback = onResult
         ensureConnected {
             val svc = service ?: return@ensureConnected failPending("store_unavailable")
-            if (!subscription && store.modernBuyIntent && launchModernBuyIntent(svc, sku, developerPayload)) return@ensureConnected
+            // Bazaar V3/V2 returns a foreground Intent. Use it for subscriptions too: MIUI
+            // silently cancels the legacy PendingIntent path before Bazaar can show its sheet.
+            if (store.modernBuyIntent && launchModernBuyIntent(svc, sku, developerPayload, subscription)) return@ensureConnected
             val buyIntentBundle = runCatching {
                 svc.getBuyIntent(API_VERSION, activity.packageName, sku, if (subscription) "subs" else "inapp", developerPayload)
             }.getOrNull() ?: return@ensureConnected failPending("buy_intent_call_failed")
@@ -134,14 +136,14 @@ class AidlBillingBridge(
 
     /** Bazaar's getBuyIntentV3/V2 path (same order as Poolakey). Returns false only when the store
      * offers neither, so the caller falls back to the legacy PendingIntent. */
-    private fun launchModernBuyIntent(svc: IInAppBillingService, sku: String, developerPayload: String?): Boolean {
+    private fun launchModernBuyIntent(svc: IInAppBillingService, sku: String, developerPayload: String?, subscription: Boolean): Boolean {
         val config = runCatching { svc.getPurchaseConfig(API_VERSION) }.getOrNull()
         val bundle = when {
             config?.getBoolean("INTENT_V3_SUPPORT") == true -> runCatching {
                 svc.getBuyIntentV3(API_VERSION, activity.packageName, sku, developerPayload, Bundle())
             }.getOrNull()
             config?.getBoolean("INTENT_V2_SUPPORT") == true -> runCatching {
-                svc.getBuyIntentV2(API_VERSION, activity.packageName, sku, "inapp", developerPayload)
+                svc.getBuyIntentV2(API_VERSION, activity.packageName, sku, if (subscription) "subs" else "inapp", developerPayload)
             }.getOrNull()
             else -> return false
         } ?: run { failPending("buy_intent_call_failed"); return true }

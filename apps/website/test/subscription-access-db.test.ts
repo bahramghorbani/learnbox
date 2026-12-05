@@ -720,7 +720,7 @@ suite('subscription access foundation (real PostgreSQL)', () => {
   });
 
   it.each(['UTC', 'Europe/Berlin', 'America/New_York'])(
-    'enforces exact elapsed seconds across DST in %s',
+    'bounds the term to provider tolerance (1h) in elapsed seconds across DST in %s',
     async (zone) => {
       await pool.query("SELECT set_config('TimeZone',$1,false)", [zone]);
       for (const days of [180, 365]) {
@@ -728,10 +728,16 @@ suite('subscription access foundation (real PostgreSQL)', () => {
         await expect(
           pool.query(
             `INSERT INTO subscription_access_periods (id,user_id,duration_days,starts_at,expires_at)
-        VALUES ($1,$2,$3::int,'2026-03-01T12:00:00Z', '2026-03-01T12:00:00Z'::timestamptz + $3::int * interval '24 hours' + interval '1 second')`,
+        VALUES ($1,$2,$3::int,'2026-03-01T12:00:00Z', '2026-03-01T12:00:00Z'::timestamptz + $3::int * interval '24 hours' + interval '3601 seconds')`,
             [randomUUID(), user, days],
           ),
         ).rejects.toMatchObject({ code: '23514' });
+        // Within the owner-approved one-hour tolerance the provider's own term is accepted.
+        await pool.query(
+          `INSERT INTO subscription_access_periods (id,user_id,duration_days,starts_at,expires_at)
+        VALUES ($1,$2,$3::int,'2026-03-01T12:00:00Z', '2026-03-01T12:00:00Z'::timestamptz + $3::int * interval '24 hours' + interval '3600 seconds')`,
+          [randomUUID(), user, days],
+        );
       }
       await pool.query("SET TIME ZONE 'UTC'");
     },

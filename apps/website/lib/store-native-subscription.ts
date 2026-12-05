@@ -162,12 +162,7 @@ export async function verifyNativeSubscription(
         )
       ).rows[0];
       if (event) {
-        await client.query(
-          `INSERT INTO subscription_access_revocations(period_id,effective_at)
-         SELECT id,clock_timestamp() FROM subscription_access_periods WHERE source_purchase_event_id=$1
-         ON CONFLICT(period_id) DO NOTHING`,
-          [event.id],
-        );
+        await client.query('SELECT revoke_native_subscription_periods($1)', [event.id]);
         await client.query(
           `INSERT INTO purchase_order_events(order_id,attempt_id,kind,source) VALUES($1,$2,'refunded','provider_callback')`,
           [existing.order_id, event.id],
@@ -292,11 +287,12 @@ export async function verifyNativeSubscription(
       return processedAfterRace();
     }
     if (!overlap)
-      await client.query(
-        `INSERT INTO subscription_access_periods(id,user_id,duration_days,starts_at,expires_at,source_purchase_event_id)
-       VALUES(gen_random_uuid(),$1,$2,$3,$4,$5)`,
-        [input.userId, mapping.duration_days, receipt.startsAt, receipt.expiresAt, event.id],
-      );
+      await client.query('SELECT grant_native_subscription_period($1,$2,$3,$4)', [
+        input.userId,
+        event.id,
+        receipt.startsAt,
+        receipt.expiresAt,
+      ]);
     await client.query(
       `INSERT INTO purchase_order_events(order_id,attempt_id,kind,source)
       VALUES($1,$2,$3,'provider_callback')`,
@@ -357,12 +353,7 @@ export async function reconcileNativeSubscriptions(
         [row.id, receipt.status === 'refunded'],
       );
       if (updated.rows[0] && receipt.status === 'refunded') {
-        await client.query(
-          `INSERT INTO subscription_access_revocations(period_id,effective_at)
-           SELECT id,clock_timestamp() FROM subscription_access_periods WHERE source_purchase_event_id=$1
-           ON CONFLICT(period_id) DO NOTHING`,
-          [row.id],
-        );
+        await client.query('SELECT revoke_native_subscription_periods($1)', [row.id]);
         await client.query(
           `INSERT INTO purchase_order_events(order_id,attempt_id,kind,source) VALUES($1,$2,'refunded','reconciliation')`,
           [updated.rows[0].order_id, row.id],
