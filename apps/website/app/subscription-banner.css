@@ -90,6 +90,73 @@
   font-size: 0.75rem;
   line-height: 1.8;
 }
+.subscription-banner-offers button[aria-pressed='true'] {
+  background: #ede9fe;
+}
+.subscription-banner button.subscription-banner-buy {
+  grid-column: 1 / -1;
+  background: #15803d;
+  color: #fff;
+  font-weight: 700;
+  min-height: 50px;
+  border-color: #fff;
+}
+.subscription-banner button.subscription-banner-owned:disabled {
+  background: #dcfce7;
+  color: #14532d;
+  border-color: #15803d;
+  opacity: 1;
+  cursor: default;
+  font-weight: 700;
+}
+.subscription-banner-offers button:disabled:not(.subscription-banner-owned) {
+  cursor: not-allowed;
+}
+.subscription-banner-locked {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.subscription-banner-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block-start: 18px;
+}
+.subscription-banner-secondary button {
+  background: transparent;
+  color: inherit;
+  border-color: rgba(255, 255, 255, 0.7);
+}
+.subscription-banner-success {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  background: #f0fdf4;
+  color: #14532d;
+  border: 2px solid #15803d;
+  border-radius: 16px;
+  padding: 16px;
+  margin-block: 14px;
+}
+.subscription-banner-success-icon {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #15803d;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 700;
+}
+.subscription-banner-success p {
+  margin-block: 6px 10px;
+}
+.subscription-banner-success button {
+  background: #15803d;
+  color: #fff;
+}
 @media (max-width: 360px) {
   .subscription-banner {
     padding: 16px;
