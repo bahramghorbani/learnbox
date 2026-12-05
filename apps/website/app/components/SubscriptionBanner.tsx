@@ -133,6 +133,18 @@ export function SubscriptionBanner({
     };
   }, [load]);
   const activeNow = hasActivePeriod(data);
+  const expiresMs = validPeriods(data)
+    .filter((p) => p.provider === 'cafe_bazaar')
+    .reduce<number>((m, p) => Math.max(m, Date.parse(p.expiresAt)), 0);
+  const serverSkew = useRef(0);
+  if (data?.serverTime) serverSkew.current = Date.parse(data.serverTime) - Date.now();
+  useEffect(() => {
+    if (!expiresMs) return;
+    // setTimeout caps near 24.8 days; focus/online reloads cover longer waits.
+    const wait = Math.min(expiresMs - (Date.now() + serverSkew.current) + 1000, 2 ** 31 - 1);
+    const timer = setTimeout(() => void load(), Math.max(wait, 1000));
+    return () => clearTimeout(timer);
+  }, [expiresMs, load]);
   useEffect(() => {
     if (activeNow && errorNote.current) {
       errorNote.current = false;
@@ -224,24 +236,7 @@ export function SubscriptionBanner({
         fail('تأیید خرید ممکن نشد. با پشتیبانی تماس بگیرید.');
       }
     } catch {
-      // The connection may drop while the store hands control back; the server may already have settled.
-      let settled = false;
-      try {
-        const check = await fetch('/api/store/subscriptions', {
-          credentials: 'same-origin',
-          cache: 'no-store',
-        });
-        if (check.ok) settled = hasActivePeriod((await check.json()) as SubscriptionStore);
-      } catch {
-        /* still offline */
-      }
-      if (settled) {
-        receipt.current = null;
-        errorNote.current = false;
-        setNote(null);
-        setCelebrate(true);
-        void load();
-      } else fail('اتصال برقرار نشد. برای بررسی دوباره تلاش کنید.');
+      fail('اتصال برقرار نشد. برای بررسی دوباره تلاش کنید.');
     } finally {
       busy.current = false;
       setPending(false);
@@ -455,10 +450,11 @@ export function SubscriptionBanner({
         );
     }
   const overlap = valid.some((p) => p.provider !== 'zarinpal');
-  const nativeLocked = !!native && !!active;
-  const ownedDays = nativeLocked
-    ? Math.round((Date.parse(active.expiresAt) - Date.parse(active.startsAt)) / 86400000)
-    : null;
+  const nativeLocked = !!native && active?.provider === 'cafe_bazaar';
+  const ownedDays =
+    nativeLocked && active
+      ? Math.round((Date.parse(active.expiresAt) - Date.parse(active.startsAt)) / 86400000)
+      : null;
   const ownedOffer = nativeOffers.reduce<number | null>(
     (best, o) =>
       ownedDays !== null &&
