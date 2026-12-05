@@ -109,7 +109,9 @@ class AidlBillingBridge(
         pendingCallback = onResult
         ensureConnected {
             val svc = service ?: return@ensureConnected failPending("store_unavailable")
-            if (!subscription && store.modernBuyIntent && launchModernBuyIntent(svc, sku, developerPayload)) return@ensureConnected
+            // Bazaar V3/V2 returns a foreground Intent. Use it for subscriptions too: MIUI
+            // silently cancels the legacy PendingIntent path before Bazaar can show its sheet.
+            if (store.modernBuyIntent && launchModernBuyIntent(svc, sku, developerPayload)) return@ensureConnected
             val buyIntentBundle = runCatching {
                 svc.getBuyIntent(API_VERSION, activity.packageName, sku, if (subscription) "subs" else "inapp", developerPayload)
             }.getOrNull() ?: return@ensureConnected failPending("buy_intent_call_failed")

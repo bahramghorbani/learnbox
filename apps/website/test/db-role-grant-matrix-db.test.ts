@@ -273,6 +273,83 @@ suite('restricted-role grant matrix (real Postgres, real roles)', () => {
     }
   });
 
+  it('native subscription settlement runs as learnbox_app through its definer functions only', async () => {
+    const learner = randomUUID();
+    const price = randomUUID();
+    const event = randomUUID();
+    const starts = new Date(Date.now() - 3600_000);
+    const expires = new Date(starts.getTime() + 180 * 86400_000 + 120_000);
+    const order = (
+      await (async () => {
+        await admin.query("INSERT INTO users (id,phone_e164) VALUES ($1,'+490****0077')", [
+          learner,
+        ]);
+        await admin.query(
+          `INSERT INTO subscription_price_versions(id,duration_days,revision,price_tomans,reason)
+           VALUES($1,180,9,550000,'roles test')`,
+          [price],
+        );
+        return admin.query(
+          `INSERT INTO purchase_orders(user_id,pack_id,channel,environment,amount_tomans,pack_display_name,
+             status,snapshot,subscription_price_version_id)
+           VALUES($1,NULL,'android_bazaar','production',550000,'roles test','fulfilled',
+             jsonb_build_object('duration_days',180,'renewal','provider'),$2) RETURNING id`,
+          [learner, price],
+        );
+      })()
+    ).rows[0].id;
+    await admin.query(
+      `INSERT INTO purchase_events(id,user_id,provider,environment,provider_purchase_id,amount_tomans,
+         status,verified_at,expires_at,subscription_price_version_id,order_id)
+       VALUES($1,$2,'cafe_bazaar','production','roles-native-token',550000,'verified',now(),$3,$4,$5)`,
+      [event, learner, expires, price, order],
+    );
+    // The exact failure seen in production: direct app INSERT is denied...
+    await expectDenied(
+      app,
+      'INSERT INTO subscription_access_periods(id,user_id,duration_days,starts_at,expires_at) VALUES(gen_random_uuid(),$1,180,$2,$3)',
+      [learner, starts, expires],
+    );
+    // ...so settlement uses the function, which also refuses a mismatched user or term.
+    await expect(
+      app.query('SELECT grant_native_subscription_period($1,$2,$3,$4)', [
+        randomUUID(),
+        event,
+        starts,
+        expires,
+      ]),
+    ).rejects.toMatchObject({ code: '22023' });
+    await app.query('SELECT grant_native_subscription_period($1,$2,$3,$4)', [
+      learner,
+      event,
+      starts,
+      expires,
+    ]);
+    expect(
+      (
+        await app.query(
+          'SELECT 1 FROM subscription_access_periods WHERE source_purchase_event_id=$1',
+          [event],
+        )
+      ).rows,
+    ).toHaveLength(1);
+    // Revoke is refused until the event is refunded, then idempotent.
+    await expect(
+      app.query('SELECT revoke_native_subscription_periods($1)', [event]),
+    ).rejects.toMatchObject({ code: '22023' });
+    await admin.query("UPDATE purchase_events SET status='refunded' WHERE id=$1", [event]);
+    await app.query('SELECT revoke_native_subscription_periods($1)', [event]);
+    await app.query('SELECT revoke_native_subscription_periods($1)', [event]);
+    expect(
+      (
+        await app.query(
+          'SELECT 1 FROM subscription_access_revocations r JOIN subscription_access_periods p ON p.id=r.period_id WHERE p.source_purchase_event_id=$1',
+          [event],
+        )
+      ).rows,
+    ).toHaveLength(1);
+  });
+
   it('subscription tables grant app reads/privacy deletion but never allow paid-right or lifecycle writes', async () => {
     const learner = randomUUID();
     const period = randomUUID();
