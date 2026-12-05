@@ -9,6 +9,8 @@
 ALTER TABLE public.subscription_access_periods
   DROP CONSTRAINT IF EXISTS subscription_access_periods_check1;
 ALTER TABLE public.subscription_access_periods
+  DROP CONSTRAINT IF EXISTS subscription_access_periods_term_check;
+ALTER TABLE public.subscription_access_periods
   ADD CONSTRAINT subscription_access_periods_term_check
   CHECK (abs(extract(epoch FROM (expires_at - starts_at)) - duration_days::numeric * 86400) <= 3600);
 
