@@ -149,6 +149,74 @@ describe('subscription banner: actual mounted component with synthetic HTTP', ()
     expect(container.textContent).toContain('در انتظار');
     expect(fetcher.mock.calls).toHaveLength(calls);
   });
+  it('an active native term locks both offers, marks the owned one, and unlocks after expiry', async () => {
+    native();
+    const periods = (expiresAt: string) => [
+      { startsAt: '2026-12-01T00:00:00Z', expiresAt, revokedAt: null, provider: 'cafe_bazaar' },
+    ];
+    const serve = (expiresAt: string) =>
+      fetcher.mockImplementation(async (url: string) =>
+        response(
+          url === '/api/store/subscriptions/native/bazaar'
+            ? {
+                offers: [
+                  { durationDays: 180, amountTomans: 550000 },
+                  { durationDays: 365, amountTomans: 995000 },
+                ],
+              }
+            : { ...metadata, available: false, offers: [], periods: periods(expiresAt) },
+        ),
+      );
+    serve('2027-05-30T00:00:00Z');
+    await mount();
+    const buttons = () => [...container.querySelectorAll('.subscription-banner-offers button')];
+    expect(buttons().every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect(container.textContent).toContain('خریداری‌شده');
+    expect(container.textContent).not.toContain('تأیید و خرید');
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    serve('2026-12-01T12:00:00Z');
+    await mount();
+    expect(buttons().some((b) => (b as HTMLButtonElement).disabled)).toBe(false);
+    expect(container.textContent).not.toContain('خریداری‌شده');
+  });
+  it('shows the success card and no connection error when the server settled during a dropped response', async () => {
+    native();
+    await mount();
+    await click('۱۸۰');
+    fetcher.mockResolvedValueOnce(response({ sku: 'sub.180', developerPayload: 'a'.repeat(64) }));
+    await click('تأیید و خرید');
+    fetcher.mockRejectedValueOnce(new Error('dropped'));
+    fetcher.mockResolvedValueOnce(
+      response({
+        ...metadata,
+        available: false,
+        offers: [],
+        periods: [
+          {
+            startsAt: '2026-12-02T09:00:00Z',
+            expiresAt: '2027-05-31T09:00:00Z',
+            revokedAt: null,
+            provider: 'cafe_bazaar',
+          },
+        ],
+      }),
+    );
+    await act(async () =>
+      window.dispatchEvent(
+        new CustomEvent('learnbox:subscription-purchase', {
+          detail: JSON.stringify({
+            status: 'succeeded',
+            channel: 'android_bazaar',
+            sku: 'sub.180',
+            purchaseToken: 'token',
+          }),
+        }),
+      ),
+    );
+    expect(container.textContent).toContain('خرید شما با موفقیت انجام شد');
+    expect(container.textContent).not.toContain('اتصال برقرار نشد');
+  });
   it('restores store-owned bound receipts through the same idempotent verify route', async () => {
     const bridge = native(() => JSON.stringify({ status: 'pending' }));
     await mount();
