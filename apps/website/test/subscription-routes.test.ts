@@ -58,7 +58,7 @@ describe('legacy shared-origin subscription routes', () => {
 
   it('never opens purchase from the shared learner origin before authentication or persistence', async () => {
     mocks.auth.mockResolvedValue(null);
-    const result = await POST(request());
+    const result = await POST();
     expect(result.status).toBe(404);
     expect(mocks.auth).not.toHaveBeenCalled();
     expect(mocks.read).not.toHaveBeenCalled();

@@ -59,27 +59,14 @@ describe('real subscription channel release interlock (not mocked)', () => {
     });
   });
   afterEach(() => vi.unstubAllEnvs());
-  it.each(['', 'Android; wv', 'Myket', 'Bazaar', 'SibApp', 'Mozilla/5.0'])(
-    'never sells from the shared learner origin, regardless of UA %s',
-    async (userAgent) => {
-      const request = new Request('https://app.learnboxapp.com/api/store/subscriptions/purchase', {
-        method: 'POST',
-        headers: {
-          origin: 'https://app.learnboxapp.com',
-          'content-type': 'application/json',
-          'user-agent': userAgent,
-          'x-learnbox-channel': 'web',
-        },
-        body: JSON.stringify({ durationDays: 180, priceVersionId: user, channel: 'web' }),
-      });
-      const response = await POST(request);
-      expect(response.status).toBe(404);
-      expect(await response.json()).toEqual({ error: 'unavailable' });
-      expect(mocks.create).not.toHaveBeenCalled();
-      expect(mocks.provider).not.toHaveBeenCalled();
-      expect(mocks.pool).not.toHaveBeenCalled();
-    },
-  );
+  it('never sells from the shared learner origin before request parsing', async () => {
+    const response = await POST();
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'unavailable' });
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.provider).not.toHaveBeenCalled();
+    expect(mocks.pool).not.toHaveBeenCalled();
+  });
   it('does not advertise a purchasable offer from the shared learner origin but preserves access metadata', async () => {
     expect(subscriptionCheckoutChannelVerified()).toBe(true);
     const response = await GET(new Request('https://app.learnboxapp.com/api/store/subscriptions'));
