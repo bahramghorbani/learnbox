@@ -132,6 +132,68 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
     );
     expect((await pool.query('SELECT count(*)::int AS n FROM user_packs')).rows[0].n).toBe(0);
   });
+  async function seedSubscriptionPeriod(
+    userId: string,
+    provider: 'zarinpal' | 'cafe_bazaar',
+    future = false,
+  ) {
+    const orderId = randomUUID();
+    const eventId = randomUUID();
+    await pool.query(
+      `INSERT INTO purchase_orders
+         (id,user_id,pack_id,environment,amount_tomans,pack_display_name,snapshot,status,subscription_price_version_id)
+       VALUES($1,$2,NULL,'sandbox',550000,'Synthetic subscription','{}','fulfilled',$3)`,
+      [orderId, userId, priceId],
+    );
+    await pool.query(
+      `INSERT INTO purchase_events
+         (id,user_id,provider,environment,provider_purchase_id,pack_id,amount_tomans,status,verified_at,order_id,provider_amount,provider_currency,subscription_price_version_id)
+       VALUES($1,$2,$3,'sandbox',$4,NULL,550000,'verified',clock_timestamp(),$5,5500000,'IRR',$6)`,
+      [eventId, userId, provider, `synthetic-${randomUUID()}`, orderId, priceId],
+    );
+    await pool.query(
+      `INSERT INTO subscription_access_periods
+         (id,user_id,duration_days,starts_at,expires_at,source_purchase_event_id)
+       VALUES($1,$2,180,clock_timestamp()+$3::interval,clock_timestamp()+$4::interval,$5)`,
+      [
+        randomUUID(),
+        userId,
+        future ? '1 day' : '0 days',
+        future ? '181 days' : '180 days',
+        eventId,
+      ],
+    );
+  }
+  it('allows checkout when every existing period starts in the future', async () => {
+    const futureUser = randomUUID();
+    await pool.query(
+      "INSERT INTO users(id,phone_e164,first_name) VALUES($1,'+199****0194','Synthetic scheduled subscriber')",
+      [futureUser],
+    );
+    await seedSubscriptionPeriod(futureUser, 'zarinpal', true);
+    expect(
+      await createSubscriptionPurchase(dependencies(), {
+        userId: futureUser,
+        durationDays: 180,
+        priceVersionId: priceId,
+      }),
+    ).toMatchObject({ status: 'created' });
+  });
+  it('denies checkout while an active subscription from another provider exists', async () => {
+    const nativeUser = randomUUID();
+    await pool.query(
+      "INSERT INTO users(id,phone_e164,first_name) VALUES($1,'+199****0195','Synthetic native subscriber')",
+      [nativeUser],
+    );
+    await seedSubscriptionPeriod(nativeUser, 'cafe_bazaar');
+    expect(
+      await createSubscriptionPurchase(dependencies(), {
+        userId: nativeUser,
+        durationDays: 180,
+        priceVersionId: priceId,
+      }),
+    ).toEqual({ status: 'denied', reason: 'subscription_channel_overlap' });
+  });
   it('keeps subscriptions in learner-owned receipts/history without manufacturing pack ownership', async () => {
     const history = await readLearnerPurchases(pool, userId);
     expect(history).toHaveLength(1);

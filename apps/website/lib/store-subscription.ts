@@ -137,8 +137,7 @@ export async function createSubscriptionPurchase(
     const overlap = await client.query(
       `SELECT 1 FROM subscription_access_periods sap
        LEFT JOIN subscription_access_revocations sar ON sar.period_id=sap.id
-       LEFT JOIN purchase_events pe ON pe.id=sap.source_purchase_event_id
-       WHERE sap.user_id=$1 AND sap.expires_at>clock_timestamp()
+       WHERE sap.user_id=$1 AND sap.starts_at<=clock_timestamp() AND sap.expires_at>clock_timestamp()
          AND (sar.effective_at IS NULL OR sar.effective_at>clock_timestamp())
        LIMIT 1`,
       [input.userId],
