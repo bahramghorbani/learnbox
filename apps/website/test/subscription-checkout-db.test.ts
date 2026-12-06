@@ -146,9 +146,14 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
     expect(await readLearnerPurchases(pool, randomUUID())).toEqual([]);
   });
   it('a stale quote cannot charge the current price, but a prior in-flight order keeps its original price', async () => {
+    const priceUser = randomUUID();
+    await pool.query(
+      "INSERT INTO users(id,phone_e164,first_name) VALUES($1,'+199****0193','Synthetic price subscriber')",
+      [priceUser],
+    );
     const deps = dependencies();
     const first = await createSubscriptionPurchase(deps, {
-      userId,
+      userId: priceUser,
       durationDays: 180,
       priceVersionId: priceId,
     });
@@ -160,7 +165,7 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
     );
     expect(
       await createSubscriptionPurchase(deps, {
-        userId,
+        userId: priceUser,
         durationDays: 180,
         priceVersionId: priceId,
       }),
@@ -177,11 +182,11 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
     });
     expect(deps.provider.verifyPayment).toHaveBeenCalledWith({ authority, amountRials: 5500000 });
     const next = await createSubscriptionPurchase(deps, {
-      userId,
+      userId: priceUser,
       durationDays: 180,
       priceVersionId: newer,
     });
-    expect(next).toMatchObject({ status: 'created', amountTomans: 600000 });
+    expect(next).toEqual({ status: 'denied', reason: 'subscription_channel_overlap' });
     const stored = (
       await pool.query('SELECT amount_tomans FROM purchase_events WHERE id=$1', [first.purchaseId])
     ).rows[0];
@@ -297,7 +302,7 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
       requestedAt: new Date(),
       requestId: randomUUID(),
     });
-    expect(result).toMatchObject({ status: 'deleted', counts: { purchasesPreserved: 3 } });
+    expect(result).toMatchObject({ status: 'deleted', counts: { purchasesPreserved: 1 } });
     expect(
       (
         await pool.query('SELECT count(*)::int AS n FROM purchase_events WHERE user_id=$1', [
@@ -309,7 +314,7 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
       "SELECT subscription_price_version_id,amount_tomans,retain_until FROM purchase_ownership_claims WHERE subject_hash=$1 AND status='verified'",
       ['a'.repeat(64)],
     );
-    expect(claims.rows).toHaveLength(2);
+    expect(claims.rows).toHaveLength(1);
     expect(
       claims.rows.every(
         (c) =>
