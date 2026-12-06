@@ -94,10 +94,8 @@ const INVENTORY: Record<string, Entry> = {
     // The call site, not the bare identifier: the import line would otherwise match first.
     authMarker: 'authenticateLearner(request)',
   },
-  'app/api/store/subscriptions/purchase/route.ts': {
-    category: 'guarded',
-    authMarker: 'authenticateLearner(request)',
-  },
+  // Subscription purchases are accepted only on checkout.learnboxapp.com with its isolated session.
+  'app/api/store/subscriptions/purchase/route.ts': { category: 'hard-disabled' },
   'app/api/checkout/subscriptions/purchase/route.ts': {
     category: 'guarded',
     guardIn: 'lib/checkout-boundary.ts',
