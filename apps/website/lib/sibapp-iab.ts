@@ -19,8 +19,16 @@ const base = 'https://api.sibapp.net/api/v1';
 
 type ValidateBody = {
   id?: unknown;
+  developer_payload?: unknown;
   target?: { application?: { id?: unknown }; package?: { id?: unknown } };
 };
+type SubscriptionBody = {
+  id?: unknown;
+  developer_payload?: unknown;
+  start?: unknown;
+  end?: unknown;
+};
+const providerTimestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/;
 
 export function createSibappVerifier(
   config: SibappConfig,
@@ -52,9 +60,57 @@ export function createSibappVerifier(
   };
 }
 
+/** Subscription verification requires both SibApp's immutable purchase identity and its term. */
+export function createSibappSubscriptionVerifier(
+  config: SibappConfig,
+  fetchImpl: typeof fetch = fetch,
+): StoreIabVerifier {
+  return async ({ sku, purchaseToken }) => {
+    if (!sku || !purchaseToken) return { status: 'error' };
+    try {
+      const headers = { 'Secret-Key': config.secretKey, accept: 'application/json' };
+      const validated = await fetchImpl(
+        `${base}/purchase/${encodeURIComponent(purchaseToken)}/validate`,
+        { headers, signal: AbortSignal.timeout(config.timeoutMs ?? 10000), cache: 'no-store' },
+      );
+      if (!validated.ok) return { status: 'error' };
+      const purchase = (await validated.json()) as ValidateBody;
+      if (
+        purchase.id !== purchaseToken ||
+        purchase.target?.application?.id !== config.applicationId ||
+        purchase.target.package?.id !== sku ||
+        typeof purchase.developer_payload !== 'string'
+      )
+        return purchase.id === purchaseToken ? { status: 'not_paid' } : { status: 'error' };
+      const subscription = await fetchImpl(
+        `${base}/purchase/${encodeURIComponent(purchaseToken)}/subscription`,
+        { headers, signal: AbortSignal.timeout(config.timeoutMs ?? 10000), cache: 'no-store' },
+      );
+      if (!subscription.ok) return { status: 'error' };
+      const term = (await subscription.json()) as SubscriptionBody;
+      if (
+        term.id !== purchaseToken ||
+        term.developer_payload !== purchase.developer_payload ||
+        typeof term.start !== 'string' ||
+        typeof term.end !== 'string' ||
+        !providerTimestamp.test(term.start) ||
+        !providerTimestamp.test(term.end)
+      )
+        return { status: 'error' };
+      return {
+        status: 'paid',
+        developerPayload: term.developer_payload,
+        startsAt: term.start,
+        expiresAt: term.end,
+      };
+    } catch {
+      return { status: 'error' };
+    }
+  };
+}
+
 type Environment = Record<string, string | undefined>;
 
-/** Env-only, default off — mirrors readBazaarConfig. Unconfigured = no Sibapp path at all. */
 export function readSibappConfig(environment: Environment = process.env): SibappConfig | null {
   if (environment.LEARNBOX_SIBAPP_ENABLED !== 'true') return null;
   const secretKey = environment.SIBAPP_SECRET_KEY ?? '';
