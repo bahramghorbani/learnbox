@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ pool: vi.fn(), create: vi.fn(), otp: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  pool: vi.fn(),
+  create: vi.fn(),
+  otp: vi.fn(),
+  provider: vi.fn(),
+}));
 vi.mock('pg', () => ({
   Pool: class {
     constructor() {
@@ -15,6 +20,7 @@ vi.mock('../lib/store-subscription', async (importOriginal) => ({
   createSubscriptionPurchase: mocks.create,
 }));
 vi.mock('../lib/otp-runtime', () => ({ otpHttpDependenciesFromEnvironment: mocks.otp }));
+vi.mock('../lib/zarinpal-config', () => ({ zarinpalProviderFromEnvironment: mocks.provider }));
 
 import { POST as purchase } from '../app/api/checkout/subscriptions/purchase/route';
 import { POST as otpRequest } from '../app/api/checkout/auth/otp/request/route';
@@ -40,11 +46,13 @@ function post(path: string, init: { host?: string; origin?: string; cookie?: str
 describe('isolated checkout boundary (real guards, flags on)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.provider.mockReturnValue({ provider: {}, config: { sandbox: true } });
     vi.stubEnv('LEARNBOX_CHECKOUT_ORIGIN', checkout);
     vi.stubEnv('LEARNBOX_PUBLIC_APP_ORIGIN', 'https://app.learnboxapp.com');
     vi.stubEnv('LEARNBOX_SESSION_SECRET', 'learner-session-secret-at-least-32-chars-xx');
     vi.stubEnv('LEARNBOX_CHECKOUT_SESSION_SECRET', 'checkout-session-secret-at-least-32-chars');
     vi.stubEnv('LEARNBOX_SUBSCRIPTION_SALES_ENABLED', 'true');
+    vi.stubEnv('LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED', 'true');
     vi.stubEnv('WEB_LEARNER_STATE_ENABLED', 'true');
     vi.stubEnv(
       'DATABASE_URL',
@@ -77,11 +85,15 @@ describe('isolated checkout boundary (real guards, flags on)', () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
-  it('even a valid checkout session cannot sell while the ADR 0019 interlock is closed', async () => {
+  it('accepts a valid isolated checkout session once the trusted host interlock is open', async () => {
+    mocks.create.mockResolvedValue({
+      status: 'created',
+      authority: 'https://payment.zarinpal.com/start/x',
+    });
     const cookie = `${checkoutSessionCookieName}=${createCheckoutSession('checkout-user')}`;
     const response = await purchase(post('/api/checkout/subscriptions/purchase', { cookie }));
-    expect(response.status).toBe(503);
-    expect(mocks.create).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(mocks.create).toHaveBeenCalledOnce();
   });
 
   it('checkout OTP rejects the learner host before building OTP dependencies', async () => {

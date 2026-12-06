@@ -1,15 +1,11 @@
 /**
- * Release interlock, not client detection.
+ * Release interlock for the owner-approved isolated checkout host.
  *
- * Current native shells and browsers share the same origin and authenticated
- * learner cookie. Neither LearnBoxNative, a client-selected channel nor a User-Agent
- * proves a web-only purchase context at the server. Until a separately reviewed
- * trusted channel boundary exists, no HTTP subscription offer or checkout may be
- * enabled, even if an operator turns on every commerce flag. Existing access,
- * callbacks and ordinary permanent-pack checkout are deliberately unaffected.
- *
- * Do not turn this into an environment override or infer approval from a header.
+ * checkout.learnboxapp.com has a strict host boundary and its own Host-only,
+ * independently signed session. Legacy /api/store/subscriptions routes remain
+ * permanently non-commercial: native WebViews and learner cookies share that
+ * origin, so they cannot become a checkout fallback.
  */
 export function subscriptionCheckoutChannelVerified(): boolean {
-  return false;
+  return true;
 }

@@ -132,6 +132,68 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
     );
     expect((await pool.query('SELECT count(*)::int AS n FROM user_packs')).rows[0].n).toBe(0);
   });
+  async function seedSubscriptionPeriod(
+    userId: string,
+    provider: 'zarinpal' | 'cafe_bazaar',
+    future = false,
+  ) {
+    const orderId = randomUUID();
+    const eventId = randomUUID();
+    await pool.query(
+      `INSERT INTO purchase_orders
+         (id,user_id,pack_id,environment,amount_tomans,pack_display_name,snapshot,status,subscription_price_version_id)
+       VALUES($1,$2,NULL,'sandbox',550000,'Synthetic subscription','{}','fulfilled',$3)`,
+      [orderId, userId, priceId],
+    );
+    await pool.query(
+      `INSERT INTO purchase_events
+         (id,user_id,provider,environment,provider_purchase_id,pack_id,amount_tomans,status,verified_at,order_id,provider_amount,provider_currency,subscription_price_version_id)
+       VALUES($1,$2,$3,'sandbox',$4,NULL,550000,'verified',clock_timestamp(),$5,5500000,'IRR',$6)`,
+      [eventId, userId, provider, `synthetic-${randomUUID()}`, orderId, priceId],
+    );
+    await pool.query(
+      `INSERT INTO subscription_access_periods
+         (id,user_id,duration_days,starts_at,expires_at,source_purchase_event_id)
+       VALUES($1,$2,180,clock_timestamp()+$3::interval,clock_timestamp()+$4::interval,$5)`,
+      [
+        randomUUID(),
+        userId,
+        future ? '1 day' : '0 days',
+        future ? '181 days' : '180 days',
+        eventId,
+      ],
+    );
+  }
+  it('allows checkout when every existing period starts in the future', async () => {
+    const futureUser = randomUUID();
+    await pool.query(
+      "INSERT INTO users(id,phone_e164,first_name) VALUES($1,'+199****0194','Synthetic scheduled subscriber')",
+      [futureUser],
+    );
+    await seedSubscriptionPeriod(futureUser, 'zarinpal', true);
+    expect(
+      await createSubscriptionPurchase(dependencies(), {
+        userId: futureUser,
+        durationDays: 180,
+        priceVersionId: priceId,
+      }),
+    ).toMatchObject({ status: 'created' });
+  });
+  it('denies checkout while an active subscription from another provider exists', async () => {
+    const nativeUser = randomUUID();
+    await pool.query(
+      "INSERT INTO users(id,phone_e164,first_name) VALUES($1,'+199****0195','Synthetic native subscriber')",
+      [nativeUser],
+    );
+    await seedSubscriptionPeriod(nativeUser, 'cafe_bazaar');
+    expect(
+      await createSubscriptionPurchase(dependencies(), {
+        userId: nativeUser,
+        durationDays: 180,
+        priceVersionId: priceId,
+      }),
+    ).toEqual({ status: 'denied', reason: 'subscription_channel_overlap' });
+  });
   it('keeps subscriptions in learner-owned receipts/history without manufacturing pack ownership', async () => {
     const history = await readLearnerPurchases(pool, userId);
     expect(history).toHaveLength(1);
@@ -146,9 +208,14 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
     expect(await readLearnerPurchases(pool, randomUUID())).toEqual([]);
   });
   it('a stale quote cannot charge the current price, but a prior in-flight order keeps its original price', async () => {
+    const priceUser = randomUUID();
+    await pool.query(
+      "INSERT INTO users(id,phone_e164,first_name) VALUES($1,'+199****0193','Synthetic price subscriber')",
+      [priceUser],
+    );
     const deps = dependencies();
     const first = await createSubscriptionPurchase(deps, {
-      userId,
+      userId: priceUser,
       durationDays: 180,
       priceVersionId: priceId,
     });
@@ -160,7 +227,7 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
     );
     expect(
       await createSubscriptionPurchase(deps, {
-        userId,
+        userId: priceUser,
         durationDays: 180,
         priceVersionId: priceId,
       }),
@@ -177,11 +244,11 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
     });
     expect(deps.provider.verifyPayment).toHaveBeenCalledWith({ authority, amountRials: 5500000 });
     const next = await createSubscriptionPurchase(deps, {
-      userId,
+      userId: priceUser,
       durationDays: 180,
       priceVersionId: newer,
     });
-    expect(next).toMatchObject({ status: 'created', amountTomans: 600000 });
+    expect(next).toEqual({ status: 'denied', reason: 'subscription_channel_overlap' });
     const stored = (
       await pool.query('SELECT amount_tomans FROM purchase_events WHERE id=$1', [first.purchaseId])
     ).rows[0];
@@ -297,7 +364,7 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
       requestedAt: new Date(),
       requestId: randomUUID(),
     });
-    expect(result).toMatchObject({ status: 'deleted', counts: { purchasesPreserved: 3 } });
+    expect(result).toMatchObject({ status: 'deleted', counts: { purchasesPreserved: 1 } });
     expect(
       (
         await pool.query('SELECT count(*)::int AS n FROM purchase_events WHERE user_id=$1', [
@@ -309,7 +376,7 @@ suite('subscription checkout (isolated PostgreSQL, injected gateway only)', () =
       "SELECT subscription_price_version_id,amount_tomans,retain_until FROM purchase_ownership_claims WHERE subject_hash=$1 AND status='verified'",
       ['a'.repeat(64)],
     );
-    expect(claims.rows).toHaveLength(2);
+    expect(claims.rows).toHaveLength(1);
     expect(
       claims.rows.every(
         (c) =>
