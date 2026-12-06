@@ -34,6 +34,7 @@ describe('checkout result screen', () => {
           status: 'verified',
           packName: 'اشتراک',
           amountTomans: 550000,
+          durationDays: 180,
           orderCode: 'A123',
         },
       }),
@@ -41,8 +42,12 @@ describe('checkout result screen', () => {
     await act(async () => root.render(<CheckoutResultClient purchaseId="synthetic-id" />));
     expect(fetcher.mock.calls[0][0]).toBe('/api/checkout/subscriptions/result?id=synthetic-id');
     expect(container.querySelector('main')?.dir).toBe('rtl');
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('تأیید شده');
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      'اشتراک شما فعال است',
+    );
     expect(container.querySelector('bdi')?.dir).toBe('ltr');
+    expect(container.textContent).toContain('حالا چه کار کنم');
+    expect(container.textContent).toContain('۱۸۰ روز');
   });
   it('does not claim success on an unknown purchase or offline response', async () => {
     fetcher

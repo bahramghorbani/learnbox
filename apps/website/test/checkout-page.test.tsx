@@ -80,7 +80,7 @@ describe('isolated checkout UI', () => {
       .mockResolvedValueOnce(response({ error: 'subscriptionChannelUnverified' }, 503));
     await mount();
     expect(container.textContent).toContain('۵۵۰٬۰۰۰');
-    await act(async () => container.querySelector<HTMLButtonElement>('.primary-button')!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('.checkout-offer')!.click());
     expect(fetcher.mock.calls[2][0]).toBe('/api/checkout/subscriptions/purchase');
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       'هیچ پرداختی آغاز نشد',
