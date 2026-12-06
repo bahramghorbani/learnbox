@@ -180,6 +180,21 @@ describe('subscription banner: actual mounted component with synthetic HTTP', ()
     expect(buttons().some((b) => (b as HTMLButtonElement).disabled)).toBe(false);
     expect(container.textContent).not.toContain('خریداری‌شده');
   });
+  it('a web learner without a subscription sees the checkout link on the shared origin', async () => {
+    fetcher.mockResolvedValue(
+      response({
+        ...metadata,
+        available: false,
+        offers: [],
+        periods: [],
+        checkoutUrl: 'https://checkout.learnboxapp.com/checkout',
+      }),
+    );
+    await mount();
+    const link = container.querySelector('.subscription-banner-web-checkout') as HTMLAnchorElement;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('href')).toBe('https://checkout.learnboxapp.com/checkout');
+  });
   it('a non-Bazaar active period locks Bazaar offers without falsely marking one as owned', async () => {
     native();
     fetcher.mockImplementation(async (url: string) =>
