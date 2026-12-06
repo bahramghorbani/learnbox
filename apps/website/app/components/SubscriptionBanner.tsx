@@ -422,7 +422,10 @@ export function SubscriptionBanner({
         </button>
       </section>
     );
-  if (!data || (!data.available && data.periods.length === 0 && nativeOffers.length === 0))
+  if (
+    !data ||
+    (!data.available && data.periods.length === 0 && nativeOffers.length === 0 && !data.checkoutUrl)
+  )
     return null;
   const native = nativeStore();
   const at = Date.parse(data.serverTime ?? '');
