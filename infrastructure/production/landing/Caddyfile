@@ -65,6 +65,12 @@ app.learnboxapp.com {
 	import learner_app
 }
 
+# Subscription checkout uses a separate host so its Host-only checkout session can never be
+# presented to the learner app or an embedded native-store WebView.
+checkout.learnboxapp.com {
+	import learner_app
+}
+
 # TEMPORARY CONTAINMENT 2026-09-30 (LB-B30/B31): Admin is fixed-404 until proven safe.
 # Owner-approved and reversible: restore the previous block from
 # /home/ubuntu/learnbox/evidence/admin-containment-*/Caddyfile.pre-containment then reload.

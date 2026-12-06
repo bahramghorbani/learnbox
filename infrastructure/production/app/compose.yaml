@@ -45,6 +45,10 @@ services:
       # Temporary account rights require migrations 0073/0074 and separate activation approval.
       LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED: ${LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED:-false}
       LEARNBOX_SUBSCRIPTION_SALES_ENABLED: ${LEARNBOX_SUBSCRIPTION_SALES_ENABLED:-false}
+      # Isolated web checkout. Values remain empty until the trusted checkout host and its
+      # independent session secret are owner-provisioned; empty values make all routes 404.
+      LEARNBOX_CHECKOUT_ORIGIN: ${LEARNBOX_CHECKOUT_ORIGIN:-}
+      LEARNBOX_CHECKOUT_SESSION_SECRET: ${LEARNBOX_CHECKOUT_SESSION_SECRET:-}
       # Native-store (Cafe Bazaar) subscriptions; also needs LEARNBOX_SUBSCRIPTION_ACCESS_ENABLED.
       LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED: ${LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED:-false}
       # Machine reconciliation is separately activated; retained-claim checks also require 0076.
