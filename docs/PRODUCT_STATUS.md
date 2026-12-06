@@ -39,7 +39,7 @@ No live migration, provider call, sale, deploy, tag, or activation occurred.
   tests, device proof and real provider (Bazaar/SibApp) proof are **pending**. No production,
   migration or store action occurred.
 
-## Isolated subscription checkout — 2026-12-03 (unmerged PR #618, dormant/partial)
+## Isolated subscription checkout — 2026-12-03 (merged, dormant)
 
 - Owner-approved isolated checkout host has repository-only OTP/session, offer, callback and
   authenticated purchase-result paths. Migration 0077 adds a purpose-scoped checkout challenge;
