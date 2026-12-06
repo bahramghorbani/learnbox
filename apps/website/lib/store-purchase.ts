@@ -89,6 +89,7 @@ export type PurchaseRecord = {
   orderCode: string | null;
   createdAt: string;
   verifiedAt: string | null;
+  durationDays?: number | null;
 };
 
 export type CheckSource =
@@ -883,12 +884,14 @@ type LearnerPurchaseRow = {
   public_code: string | null;
   created_at: Date;
   verified_at: Date | null;
+  duration_days: number | null;
 };
 
 // The name the learner bought (order snapshot) wins over the current catalogue name.
 const learnerPurchaseSelect = `SELECT pe.id, pe.pack_id, COALESCE(po.pack_display_name, p.display_name) AS display_name,
             pe.amount_tomans, pe.status::text AS status, pe.provider_reference, po.public_code,
-            pe.created_at, pe.verified_at
+            pe.created_at, pe.verified_at,
+            CASE WHEN po.snapshot ? 'duration_days' THEN (po.snapshot ->> 'duration_days')::integer ELSE NULL END AS duration_days
        FROM purchase_events pe
        LEFT JOIN purchase_orders po ON po.id = pe.order_id
        LEFT JOIN packs p ON p.id = pe.pack_id`;
@@ -904,5 +907,6 @@ function toPurchaseRecord(row: LearnerPurchaseRow): PurchaseRecord {
     orderCode: row.public_code,
     createdAt: row.created_at.toISOString(),
     verifiedAt: row.verified_at ? row.verified_at.toISOString() : null,
+    durationDays: row.duration_days,
   };
 }

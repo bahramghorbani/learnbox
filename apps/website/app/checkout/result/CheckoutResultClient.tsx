@@ -7,6 +7,7 @@ type Receipt = {
   packName: string | null;
   amountTomans: number;
   orderCode: string | null;
+  durationDays: number | null;
 };
 
 export function CheckoutResultClient({ purchaseId }: { purchaseId: string }) {
@@ -57,36 +58,83 @@ export function CheckoutResultClient({ purchaseId }: { purchaseId: string }) {
     void check();
   }, [purchaseId]);
 
+  const verified = receipt?.status === 'verified';
+
   return (
-    <main className="app-shell card-screen" lang="fa" dir="rtl">
-      <section className="section-card">
-        <h1>نتیجهٔ خرید اشتراک</h1>
-        <p role="status">{message}</p>
-        {receipt && (
-          <p>
-            {receipt.packName} — {receipt.amountTomans.toLocaleString('fa-IR')} تومان
-            {receipt.orderCode && (
-              <>
-                ، سفارش <bdi dir="ltr">{receipt.orderCode}</bdi>
-              </>
-            )}
-          </p>
-        )}
-        <button
-          className="text-button"
-          type="button"
-          disabled={busy || !purchaseId}
-          onClick={() => void check()}
+    <main className="checkout-shell" lang="fa" dir="rtl">
+      <div className="checkout-content checkout-result">
+        <header className="checkout-brand" aria-label="LearnBox">
+          <span aria-hidden="true">LB</span> LearnBox
+        </header>
+        <section
+          className={`checkout-card checkout-receipt ${verified ? 'is-success' : 'is-pending'}`}
         >
-          بررسی دوباره
-        </button>
-        <a href="/checkout" className="primary-button">
-          ورود به صفحهٔ اشتراک
-        </a>
-        <a href="https://app.learnboxapp.com/" className="text-button">
-          بازگشت به برنامه
-        </a>
-      </section>
+          <div className="checkout-result-icon" aria-hidden="true">
+            {verified ? '✓' : '!'}
+          </div>
+          <h1>{verified ? 'پرداخت با موفقیت انجام شد' : 'وضعیت پرداخت هنوز نهایی نشده است'}</h1>
+          <p role="status">
+            {verified ? 'اشتراک شما فعال است و به همهٔ بسته‌ها دسترسی دارید.' : message}
+          </p>
+          {receipt && (
+            <div className="checkout-receipt-details">
+              {receipt.durationDays && (
+                <div>
+                  <span>مدت اشتراک</span>
+                  <b>{receipt.durationDays.toLocaleString('fa-IR')} روز</b>
+                </div>
+              )}
+              <div>
+                <span>مبلغ پرداخت</span>
+                <b>{receipt.amountTomans.toLocaleString('fa-IR')} تومان</b>
+              </div>
+              {receipt.orderCode && (
+                <div>
+                  <span>شمارهٔ تراکنش</span>
+                  <bdi dir="ltr">
+                    <b>{receipt.orderCode}</b>
+                  </bdi>
+                </div>
+              )}
+            </div>
+          )}
+          {verified ? (
+            <div className="checkout-next">
+              <b>حالا چه کار کنم؟</b>
+              <ol>
+                <li>به LearnBox برگردید.</li>
+                <li>اگر بسته‌ها فوراً باز نشدند، برنامه یا وب‌اپ را یک‌بار تازه‌سازی کنید.</li>
+                <li>شمارهٔ تراکنش را تا پایان بررسی نگه دارید.</li>
+              </ol>
+            </div>
+          ) : (
+            <div className="checkout-next">
+              <b>پیش از تلاش دوباره</b>
+              <p>
+                اگر از حساب شما کسر شد، چند دقیقه صبر کنید و «بررسی دوباره» را بزنید؛ خرید تکراری
+                انجام ندهید.
+              </p>
+            </div>
+          )}
+          <button
+            className="checkout-text-button"
+            type="button"
+            disabled={busy || !purchaseId}
+            onClick={() => void check()}
+          >
+            بررسی دوباره
+          </button>
+          {verified ? (
+            <a href="https://app.learnboxapp.com/" className="checkout-primary checkout-link">
+              ورود به LearnBox
+            </a>
+          ) : (
+            <a href="/checkout" className="checkout-primary checkout-link">
+              بازگشت به صفحهٔ اشتراک
+            </a>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
