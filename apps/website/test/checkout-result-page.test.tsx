@@ -49,6 +49,24 @@ describe('checkout result screen', () => {
     expect(container.textContent).toContain('حالا چه کار کنم');
     expect(container.textContent).toContain('۱۸۰ روز');
   });
+  it('states that a cancelled or failed transaction did not activate an entitlement', async () => {
+    fetcher.mockResolvedValueOnce(
+      response({
+        purchase: {
+          status: 'cancelled',
+          packName: 'اشتراک',
+          amountTomans: 550000,
+          durationDays: 180,
+          orderCode: 'C123',
+        },
+      }),
+    );
+    await act(async () => root.render(<CheckoutResultClient purchaseId="cancelled-id" />));
+    expect(container.textContent).toContain('تراکنش ناموفق بود');
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('اشتراکی فعال نشده');
+    expect(container.querySelector('.is-failed')).not.toBeNull();
+  });
+
   it('does not claim success on an unknown purchase or offline response', async () => {
     fetcher
       .mockResolvedValueOnce(response({ error: 'notFound' }, 404))
