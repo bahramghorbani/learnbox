@@ -450,9 +450,9 @@ export function SubscriptionBanner({
         );
     }
   const overlap = valid.some((p) => p.provider !== 'zarinpal');
-  const nativeLocked = !!native && active?.provider === 'cafe_bazaar';
+  const nativeLocked = !!native && !!active;
   const ownedDays =
-    nativeLocked && active
+    nativeLocked && active?.provider === 'cafe_bazaar'
       ? Math.round((Date.parse(active.expiresAt) - Date.parse(active.startsAt)) / 86400000)
       : null;
   const ownedOffer = nativeOffers.reduce<number | null>(
@@ -596,6 +596,11 @@ export function SubscriptionBanner({
             )}
           </div>
         )}
+      {!native && !active && data.checkoutUrl && (
+        <a className="subscription-banner-web-checkout" href={data.checkoutUrl}>
+          خرید اشتراک در وب
+        </a>
+      )}
       {!native &&
         (overlap ? (
           <p role="status">

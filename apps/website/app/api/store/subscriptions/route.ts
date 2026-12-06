@@ -1,7 +1,10 @@
 import { Pool } from 'pg';
 
 import { authenticateLearner } from '../../../../lib/learner-auth';
-import { readSubscriptionStore } from '../../../../lib/store-subscription';
+import {
+  readSubscriptionStore,
+  subscriptionSalesEnabled,
+} from '../../../../lib/store-subscription';
 import { subscriptionCheckoutChannelVerified } from '../../../../lib/subscription-checkout-channel';
 import { zarinpalProviderFromEnvironment } from '../../../../lib/zarinpal-config';
 import { requireVerifiedDatabaseTls } from '../../../../../api/dist/database/migration-runner.js';
@@ -22,14 +25,15 @@ export async function GET(request: Request): Promise<Response> {
   });
   try {
     const result = await readSubscriptionStore(pool, session.subject);
-    const available =
-      result.available &&
+    // Native shells share this origin and learner cookie; only the isolated checkout host sells.
+    const checkoutUrl =
+      subscriptionSalesEnabled() &&
       subscriptionCheckoutChannelVerified() &&
-      zarinpalProviderFromEnvironment(process.env) !== null;
-    return Response.json(
-      { ...result, available, offers: available ? result.offers : [] },
-      { headers },
-    );
+      zarinpalProviderFromEnvironment(process.env) !== null &&
+      process.env.LEARNBOX_CHECKOUT_ORIGIN
+        ? `${process.env.LEARNBOX_CHECKOUT_ORIGIN}/checkout`
+        : undefined;
+    return Response.json({ ...result, available: false, offers: [], checkoutUrl }, { headers });
   } catch {
     return Response.json({ error: 'unavailable' }, { status: 503, headers });
   } finally {

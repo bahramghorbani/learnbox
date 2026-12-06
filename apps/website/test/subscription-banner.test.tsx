@@ -180,7 +180,7 @@ describe('subscription banner: actual mounted component with synthetic HTTP', ()
     expect(buttons().some((b) => (b as HTMLButtonElement).disabled)).toBe(false);
     expect(container.textContent).not.toContain('خریداری‌شده');
   });
-  it('a non-Bazaar active period does not lock or mark Bazaar offers as owned', async () => {
+  it('a non-Bazaar active period locks Bazaar offers without falsely marking one as owned', async () => {
     native();
     fetcher.mockImplementation(async (url: string) =>
       response(
@@ -203,7 +203,7 @@ describe('subscription banner: actual mounted component with synthetic HTTP', ()
     );
     await mount();
     const b = container.querySelector('.subscription-banner-offers button') as HTMLButtonElement;
-    expect(b.disabled).toBe(false);
+    expect(b.disabled).toBe(true);
     expect(container.textContent).not.toContain('خریداری‌شده');
   });
   it('does not claim success when verify fails offline, even if another period is active', async () => {

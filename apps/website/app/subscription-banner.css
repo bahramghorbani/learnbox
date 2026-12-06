@@ -116,6 +116,22 @@
   grid-column: 1 / -1;
   margin: 0;
 }
+.subscription-banner-web-checkout {
+  display: block;
+  width: fit-content;
+  margin-block: 16px;
+  padding: 12px 18px;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  background: #15803d;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.subscription-banner-web-checkout:focus-visible {
+  outline: 3px solid #fde047;
+  outline-offset: 3px;
+}
 .subscription-banner-secondary {
   display: flex;
   flex-wrap: wrap;

@@ -13,6 +13,7 @@ export function subscriptionSalesEnabled(): boolean {
 export type SubscriptionOffer = { id: string; durationDays: number; amountTomans: number };
 export type SubscriptionStore = {
   available: boolean;
+  checkoutUrl?: string;
   offers: SubscriptionOffer[];
   periods: {
     startsAt: string;
@@ -139,9 +140,8 @@ export async function createSubscriptionPurchase(
        LEFT JOIN purchase_events pe ON pe.id=sap.source_purchase_event_id
        WHERE sap.user_id=$1 AND sap.expires_at>clock_timestamp()
          AND (sar.effective_at IS NULL OR sar.effective_at>clock_timestamp())
-         AND (pe.provider IS DISTINCT FROM 'zarinpal' OR pe.environment IS DISTINCT FROM $2::billing_environment)
        LIMIT 1`,
-      [input.userId, environment],
+      [input.userId],
     );
     if (overlap.rows[0]) {
       await client.query('ROLLBACK');
