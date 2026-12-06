@@ -5,10 +5,10 @@ import { createNativePurchaseBinding, type StoreIabProvider } from './store-iab-
 
 // This is independent of web checkout and of permanent-pack IAB. No Myket subscription sale.
 type NativeProvider = Exclude<StoreIabProvider, 'myket'>;
-// iOS SibApp has no bound restore (SKU + nonce are lost on app termination), so a paid term could not be recovered.
-// shortcut: Bazaar-only, lift when ios restorePurchases bound to the nonce ships.
+// SibApp remains default-off until its server-side restore and live-provider evidence are released.
 export const nativeSubscriptionProviderSupported = (provider: NativeProvider): boolean =>
-  provider === 'cafe_bazaar';
+  provider === 'cafe_bazaar' ||
+  (provider === 'sibapp' && process.env.LEARNBOX_SIBAPP_SUBSCRIPTIONS_ENABLED === 'true');
 /** Only confirmed, current-price store SKUs can be shown or initiated. */
 export async function readNativeSubscriptionOffers(
   pool: Pick<Pool, 'query'>,
@@ -67,8 +67,8 @@ export async function initiateNativeSubscription(
     ![180, 365].includes(durationDays)
   )
     return null;
-  const found = await pool.query<{ sku_id: string }>(
-    `SELECT c.sku_id FROM native_subscription_catalog c
+  const found = await pool.query<{ sku_id: string; subscription_price_version_id: string }>(
+    `SELECT c.sku_id,c.subscription_price_version_id FROM native_subscription_catalog c
      JOIN subscription_price_versions p ON p.id=c.subscription_price_version_id
      WHERE c.provider=$1::billing_provider AND c.confirmed AND p.duration_days=$2
        AND c.synced_price_tomans=p.price_tomans
@@ -76,9 +76,21 @@ export async function initiateNativeSubscription(
        AND EXISTS(SELECT 1 FROM users WHERE id=$3::uuid)`,
     [provider, durationDays, userId],
   );
-  const sku = found.rows[0]?.sku_id;
-  if (!sku) return null;
-  return { sku, developerPayload: await createNativePurchaseBinding(pool, userId, provider, sku) };
+  const mapping = found.rows[0];
+  if (!mapping) return null;
+  const developerPayload = await createNativePurchaseBinding(
+    pool,
+    userId,
+    provider,
+    mapping.sku_id,
+  );
+  if (provider === 'sibapp')
+    await pool.query(
+      `INSERT INTO sibapp_subscription_intents(payload_hash,user_id,sku_id,subscription_price_version_id)
+       VALUES($1,$2::uuid,$3,$4::uuid) ON CONFLICT (payload_hash) DO NOTHING`,
+      [digest(developerPayload), userId, mapping.sku_id, mapping.subscription_price_version_id],
+    );
+  return { sku: mapping.sku_id, developerPayload };
 }
 
 type Outcome =

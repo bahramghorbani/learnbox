@@ -119,6 +119,13 @@ export function readSibappConfig(environment: Environment = process.env): Sibapp
   return { secretKey, applicationId };
 }
 
+export function sibappSubscriptionVerifierFromEnvironment(
+  environment: Environment = process.env,
+): { verifier: StoreIabVerifier; config: SibappConfig } | null {
+  const config = readSibappConfig(environment);
+  return config ? { verifier: createSibappSubscriptionVerifier(config), config } : null;
+}
+
 export function sibappVerifierFromEnvironment(
   environment: Environment = process.env,
 ): { verifier: StoreIabVerifier; config: SibappConfig } | null {
