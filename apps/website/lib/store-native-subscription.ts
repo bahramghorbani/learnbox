@@ -5,7 +5,7 @@ import { createNativePurchaseBinding, type StoreIabProvider } from './store-iab-
 
 // This is independent of web checkout and of permanent-pack IAB. No Myket subscription sale.
 type NativeProvider = Exclude<StoreIabProvider, 'myket'>;
-// SibApp remains default-off until its server-side restore and live-provider evidence are released.
+// SibApp server-side restore (/restore) exists; it stays default-off until live-provider evidence and a controlled purchase are released.
 export const nativeSubscriptionProviderSupported = (provider: NativeProvider): boolean =>
   provider === 'cafe_bazaar' ||
   (provider === 'sibapp' && process.env.LEARNBOX_SIBAPP_SUBSCRIPTIONS_ENABLED === 'true');

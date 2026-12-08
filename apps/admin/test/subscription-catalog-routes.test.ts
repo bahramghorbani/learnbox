@@ -109,7 +109,11 @@ describe('subscription catalog routes', () => {
     const ok = await routes.POST(request(body));
     expect(ok.status).toBe(200);
     expect(d.store.confirmSibapp).toHaveBeenCalledWith({
-      durationDays: 180, revision: 1, packageId: 'sib-pkg-180', requestId: key, actorUserId: actor,
+      durationDays: 180,
+      revision: 1,
+      packageId: 'sib-pkg-180',
+      requestId: key,
+      actorUserId: actor,
     });
     expect(d.store.confirm).not.toHaveBeenCalled();
     for (const bad of [

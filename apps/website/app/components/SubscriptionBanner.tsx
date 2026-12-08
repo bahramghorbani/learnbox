@@ -17,7 +17,9 @@ function nativeShell(): NativeBridge | null {
 function nativeStore(): { slug: string; channel: string } | null {
   const channel = nativeShell()?.getStoreChannel?.();
   if (channel === 'android_bazaar') return { slug: 'bazaar', channel };
-  // ios_sibapp is excluded until a bound restore exists (see nativeSubscriptionProviderSupported).
+  // SibApp: purchase via requestPurchase; restore is server-side (/restore). The route itself stays
+  // 404 until LEARNBOX_SIBAPP_SUBSCRIPTIONS_ENABLED, so this only shows once the server is released.
+  if (channel === 'ios_sibapp') return { slug: 'sibapp', channel };
   return null;
 }
 function price(amount: number): string {
@@ -319,7 +321,47 @@ export function SubscriptionBanner({
       setPending(false);
     }
   }
+  async function restoreSibapp() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    try {
+      const response = await fetch('/api/store/subscriptions/native/sibapp/restore', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        restored?: number;
+        results?: string[];
+      };
+      if (!response.ok || !Array.isArray(body.results)) throw new Error('restore unavailable');
+      const unsettled = body.results.some(
+        (r) =>
+          r !== 'verified' &&
+          r !== 'already_processed' &&
+          r !== 'unknown_sku' &&
+          r !== 'invalid_binding',
+      );
+      if (unsettled)
+        fail('بخشی از بازیابی هنوز قطعی نیست؛ دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.');
+      else {
+        errorNote.current = false;
+        setNote(
+          body.results.some((r) => r === 'verified' || r === 'already_processed')
+            ? 'اشتراک‌های تأییدشده در حساب شما بررسی شدند.'
+            : 'اشتراک قابل بازیابی پیدا نشد؛ در صورت خرید با پشتیبانی تماس بگیرید.',
+        );
+        void load();
+      }
+    } catch {
+      fail('بازیابی ممکن نشد. اتصال را بررسی و دوباره تلاش کنید.');
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
   async function restore() {
+    if (nativeStore()?.slug === 'sibapp') return restoreSibapp();
     const bridge = nativeShell();
     if (!bridge?.restorePurchases || busy.current) return;
     setPending(true);
@@ -585,9 +627,11 @@ export function SubscriptionBanner({
       )}
       {native &&
         (typeof nativeShell()?.restorePurchases === 'function' ||
+          native.slug === 'sibapp' ||
           receipt.current?.purchaseToken) && (
           <div className="subscription-banner-secondary">
-            {typeof nativeShell()?.restorePurchases === 'function' && (
+            {(typeof nativeShell()?.restorePurchases === 'function' ||
+              native.slug === 'sibapp') && (
               <button type="button" disabled={pending} onClick={() => void restore()}>
                 بازیابی اشتراک‌های فروشگاه
               </button>

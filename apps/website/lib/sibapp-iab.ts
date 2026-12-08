@@ -109,6 +109,64 @@ export function createSibappSubscriptionVerifier(
   };
 }
 
+export type SibappListedPurchase = {
+  purchaseId: string;
+  packageId: string;
+  developerPayload: string;
+};
+
+/**
+ * Restore source: GET /purchase/by_phone_number/{phone}. Only subscription rows of this application
+ * are returned; every row is still re-validated by the subscription verifier before any grant.
+ * `null` = unreadable/failed answer (never "no purchases"). shortcut: 5 pages x 50, upgrade if a user exceeds it.
+ */
+export function createSibappPurchaseLister(
+  config: SibappConfig,
+  fetchImpl: typeof fetch = fetch,
+): (phone: string) => Promise<SibappListedPurchase[] | null> {
+  return async (phone) => {
+    if (!/^09\d{9}$/.test(phone)) return null;
+    const found: SibappListedPurchase[] = [];
+    try {
+      for (let page = 1; page <= 5; page++) {
+        const response = await fetchImpl(
+          `${base}/purchase/by_phone_number/${phone}?page=${page}&per_page=50`,
+          {
+            headers: { 'Secret-Key': config.secretKey, accept: 'application/json' },
+            signal: AbortSignal.timeout(config.timeoutMs ?? 10000),
+            cache: 'no-store',
+          },
+        );
+        if (!response.ok) return null;
+        const body = (await response.json()) as {
+          list?: Array<SubscriptionBody & ValidateBody>;
+          meta?: { has_next?: unknown };
+        };
+        if (!Array.isArray(body.list) || typeof body.meta?.has_next !== 'boolean') return null;
+        for (const item of body.list) {
+          const packageId = item.target?.package?.id;
+          if (
+            typeof item.end === 'string' &&
+            typeof item.id === 'string' &&
+            typeof packageId === 'string' &&
+            typeof item.developer_payload === 'string' &&
+            item.target?.application?.id === config.applicationId
+          )
+            found.push({
+              purchaseId: item.id,
+              packageId,
+              developerPayload: item.developer_payload,
+            });
+        }
+        if (!body.meta.has_next) return found;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+}
+
 type Environment = Record<string, string | undefined>;
 
 export function readSibappConfig(environment: Environment = process.env): SibappConfig | null {
@@ -132,4 +190,11 @@ export function sibappVerifierFromEnvironment(
   const config = readSibappConfig(environment);
   if (!config) return null;
   return { verifier: createSibappVerifier(config), config };
+}
+
+export function sibappPurchaseListerFromEnvironment(
+  environment: Environment = process.env,
+): ReturnType<typeof createSibappPurchaseLister> | null {
+  const config = readSibappConfig(environment);
+  return config ? createSibappPurchaseLister(config) : null;
 }

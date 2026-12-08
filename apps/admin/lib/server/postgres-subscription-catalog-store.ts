@@ -149,8 +149,14 @@ export class PostgresSubscriptionCatalogStore {
     try {
       const result = await client.query(
         'SELECT * FROM admin_confirm_sibapp_subscription_sku($1,$2,$3,$4,$5,$6)',
-        [input.durationDays, input.revision, input.packageId, input.requestId, input.actorUserId,
-          'Operator created this SibApp subscription package'],
+        [
+          input.durationDays,
+          input.revision,
+          input.packageId,
+          input.requestId,
+          input.actorUserId,
+          'Operator created this SibApp subscription package',
+        ],
       );
       return { status: 'confirmed', sku: String(result.rows[0].sku_id) };
     } catch (error) {

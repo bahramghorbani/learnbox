@@ -114,6 +114,10 @@ const INVENTORY: Record<string, Entry> = {
     category: 'guarded',
     authMarker: 'authenticateLearner(request)',
   },
+  'app/api/store/subscriptions/native/[store]/restore/route.ts': {
+    category: 'guarded',
+    authMarker: 'authenticateLearner(request)',
+  },
   'app/api/store/subscriptions/native/[store]/verify/route.ts': {
     category: 'guarded',
     authMarker: 'authenticateLearner(request)',
