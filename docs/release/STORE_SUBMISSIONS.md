@@ -12,6 +12,7 @@ renumber a row; a rejected build's number stays consumed.
 | android  | cafe_bazaar | 0.1.1   | 2     | 40cd19c3c4b5d726c01b95a4fc2d15e8b0b5c453 | e1b8c09299c081ede643c1e0239c8035776f16a03100164aec4675f6d865170d | 2026-10-31 | published  |
 | android  | myket       | 0.1.1   | 2     | b1ce241cb7cd4438ecb60bc08b8a09cfc2a3bdec | 9737d97ef7e2abd29dfb760301232f7e449df3e05f989215662cb64949c00710 | 2026-10-27 | superseded |
 | ios      | sibapp      | 0.1.1   | 2     | ef9328035b49e203f96cdb9cd6631b01ac62cfa4 | 039cea2d061f0a82b57b88606c7a250b4ed73b35532b96a8ada9dfccb547a6cf | 2026-11-01 | published  |
+| ios      | sibapp      | 0.1.2   | 3     | d13c8584cc23c30ec716fc968afd2ec60d50c66c | 27f953602814b587e0c5d21c46a01b3304ca7a53aa91e73d9db6b9647438ed2d | 2026-12-08 | in_review  |
 | android  | cafe_bazaar | 0.1.2   | 3     | 237119c02d6d42bfef7a7e959e83fbd27105a231 | 1385b72e60482681af3926faebb0f4b430b17b68c817823bb6e15461bca94618 | 2026-11-02 | suspended  |
 | android  | myket       | 0.1.2   | 3     | 237119c02d6d42bfef7a7e959e83fbd27105a231 | 1cb1cb9474a213a59d0e3a3fbe831dd76f04e3207ef574b13608c2d20d630500 | 2026-11-02 | published  |
 | android  | cafe_bazaar | 0.1.3   | 4     | 2d1d12a1578eaacbffa325ce35ad65497eb8a061 | 7a8687051b38cbd54c98c29cef63fe3279993934d93f705c3c9ffc676f5478cd | 2026-11-22 | published  |
