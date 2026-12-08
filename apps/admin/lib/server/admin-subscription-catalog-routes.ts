@@ -14,7 +14,10 @@ type Dependencies = {
   enabled: boolean;
   config: AdminAuthConfig;
   sessionStore?: Parameters<typeof loadAdminSession>[2];
-  store?: Pick<PostgresSubscriptionCatalogStore, 'list' | 'confirm' | 'confirmSibapp'>;
+  store?: Pick<
+    PostgresSubscriptionCatalogStore,
+    'list' | 'listSibapp' | 'confirm' | 'confirmSibapp'
+  >;
   now?: () => Date;
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -45,6 +48,11 @@ export function createSubscriptionCatalogRoutes(dependencies: Dependencies) {
       if (requested !== null && requested !== '180' && requested !== '365')
         return json({ code: 'invalid_request' }, 400);
       try {
+        if (new URL(request.url).searchParams.get('provider') === 'sibapp') {
+          const sib = await dependencies.store!.listSibapp(active.userId);
+          if (sib.status === 'forbidden') return json({ code: 'not_found' }, 404);
+          return json({ terms: sib.terms, saleStatus: 'not_enabled' });
+        }
         const result = await dependencies.store!.list(active.userId);
         if (result.status === 'forbidden') return json({ code: 'not_found' }, 404);
         if (requested === null) return json({ terms: result.terms, saleStatus: 'not_enabled' });

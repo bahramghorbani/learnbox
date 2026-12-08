@@ -15,6 +15,10 @@ export type SubscriptionCatalogTerm = {
   /** SKU confirmed for an older price revision: Bazaar needs a NEW product id for the new price. */
   staleSku: string | null;
 };
+export type SibappCatalogTerm = Pick<
+  SubscriptionCatalogTerm,
+  'durationDays' | 'revision' | 'priceTomans' | 'confirmedSku' | 'confirmedAt' | 'offerable'
+>;
 export type SubscriptionCatalogConfirmResult =
   { status: 'confirmed'; sku: string } | { status: 'forbidden' | 'invalid' | 'stale' | 'conflict' };
 
@@ -121,6 +125,35 @@ export class PostgresSubscriptionCatalogStore {
         default:
           throw error;
       }
+    } finally {
+      client.release();
+    }
+  }
+
+  async listSibapp(
+    actorUserId: string,
+  ): Promise<{ status: 'ok'; terms: SibappCatalogTerm[] } | { status: 'forbidden' }> {
+    if (!uuid.test(actorUserId)) return { status: 'forbidden' };
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        'SELECT * FROM admin_list_sibapp_subscription_catalog($1)',
+        [actorUserId],
+      );
+      return {
+        status: 'ok',
+        terms: result.rows.map((row) => ({
+          durationDays: Number(row.duration_days) as 180 | 365,
+          revision: Number(row.revision),
+          priceTomans: Number(row.price_tomans),
+          confirmedSku: row.confirmed_sku === null ? null : String(row.confirmed_sku),
+          confirmedAt: row.confirmed_at ? (row.confirmed_at as Date).toISOString() : null,
+          offerable: row.offerable === true,
+        })),
+      };
+    } catch (error) {
+      if ((error as { code?: string }).code === '42501') return { status: 'forbidden' };
+      throw error;
     } finally {
       client.release();
     }

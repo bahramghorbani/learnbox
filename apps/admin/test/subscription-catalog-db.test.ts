@@ -247,6 +247,13 @@ suite('subscription catalog — actual migrated PostgreSQL', () => {
     });
     expect(await sib(180, current, 'sib-other', id)).toEqual({ status: 'conflict' });
     expect(await sib(180, current, 'sib-other')).toEqual({ status: 'conflict' });
+    const listed = await catalog.listSibapp(admin);
+    expect(listed.status === 'ok' && listed.terms[0]).toMatchObject({
+      durationDays: 180,
+      confirmedSku: 'sib-pkg-180',
+      offerable: true,
+    });
+    expect(await catalog.listSibapp(publisher)).toEqual({ status: 'forbidden' });
     await prices.set(price(365, 995000));
     expect(await sib(365, 1, 'sib-pkg-180')).toEqual({ status: 'conflict' });
     expect(
