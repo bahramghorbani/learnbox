@@ -3,6 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { SibappCatalogTerm } from '../lib/server/postgres-subscription-catalog-store';
 import { SibappCatalogCard } from '../app/components/SibappCatalogCard';
 
 const helpers = vi.hoisted(() => ({ mutate: vi.fn(), stepUpRefusal: vi.fn(() => null) }));
@@ -15,7 +16,7 @@ vi.mock('../app/components/step-up-reauth', () => ({
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-const unconfirmed = {
+const unconfirmed: SibappCatalogTerm = {
   durationDays: 180,
   revision: 2,
   priceTomans: 550000,
@@ -35,7 +36,7 @@ afterEach(async () => {
   container.remove();
   vi.unstubAllGlobals();
 });
-async function render(term: typeof unconfirmed) {
+async function render(term: SibappCatalogTerm) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response(JSON.stringify({ terms: [term] }), { status: 200 })),
