@@ -109,49 +109,65 @@ function PriceEditor({
         if (valid) setConfirming(true);
       }}
     >
-      <h3 ref={heading} tabIndex={-1}>
+      <h3 ref={heading} tabIndex={-1} className={styles.planTitle}>
         اشتراک {faNum(durationDays)} روزه
       </h3>
-      <p>
-        قیمت جاری:{' '}
-        {current
-          ? `${faNum(current.priceTomans)} تومان — نسخهٔ ${faNum(current.revision)}`
-          : 'هنوز ثبت نشده'}
+      <p className={styles.current}>
+        <span className={styles.currentLabel}>قیمت جاری</span>
+        {current ? (
+          <>
+            <strong className={styles.price}>{faNum(current.priceTomans)} تومان</strong>
+            <span className={styles.badge}>نسخهٔ {faNum(current.revision)}</span>
+          </>
+        ) : (
+          <span className={styles.badge}>هنوز ثبت نشده</span>
+        )}
       </p>
-      <label htmlFor={`subscription-price-${durationDays}`}>قیمت جدید به تومان</label>
-      <input
-        id={`subscription-price-${durationDays}`}
-        inputMode="numeric"
-        dir="ltr"
-        value={amount}
-        maxLength={24}
-        disabled={saving || confirming}
-        onChange={(event) => {
-          setAmount(event.target.value);
-          setMessage('');
-        }}
-      />
-      <label htmlFor={`subscription-reason-${durationDays}`}>دلیل ثبت یا تغییر قیمت</label>
-      <input
-        id={`subscription-reason-${durationDays}`}
-        value={reason}
-        maxLength={300}
-        disabled={saving || confirming}
-        onChange={(event) => {
-          setReason(event.target.value);
-          setMessage('');
-        }}
-      />
-      <p>
+      <div className={styles.row}>
+        <div className={styles.field}>
+          <label htmlFor={`subscription-price-${durationDays}`}>قیمت جدید</label>
+          <div className={styles.unit}>
+            <input
+              id={`subscription-price-${durationDays}`}
+              inputMode="numeric"
+              dir="ltr"
+              value={amount}
+              maxLength={24}
+              disabled={saving || confirming}
+              onChange={(event) => {
+                setAmount(event.target.value);
+                setMessage('');
+              }}
+            />
+            <span aria-hidden="true">تومان</span>
+          </div>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor={`subscription-reason-${durationDays}`}>دلیل ثبت یا تغییر قیمت</label>
+          <input
+            id={`subscription-reason-${durationDays}`}
+            value={reason}
+            maxLength={300}
+            disabled={saving || confirming}
+            onChange={(event) => {
+              setReason(event.target.value);
+              setMessage('');
+            }}
+          />
+        </div>
+      </div>
+      <p className={styles.hint}>
         عدد صحیح مثبت، حداکثر {faNum(100_000_000)} تومان. ثبت قیمت، فروش یا همگام‌سازی فروشگاهی را
         فعال نمی‌کند.
       </p>
       {!confirming ? (
-        <button className="btn primary" type="submit" disabled={!valid || saving}>
-          بررسی قیمت جدید
-        </button>
+        <div className={styles.actions}>
+          <button className="btn primary" type="submit" disabled={!valid || saving}>
+            بررسی قیمت جدید
+          </button>
+        </div>
       ) : (
-        <div role="group" aria-label="تأیید تغییر قیمت">
+        <div role="group" aria-label="تأیید تغییر قیمت" className={styles.confirmBox}>
           <p>
             از {current ? `${faNum(current.priceTomans)} تومان` : 'بدون قیمت'} به{' '}
             {faNum(Number(digits))} تومان برای {faNum(durationDays)} روز. خریدها و قراردادهای قبلی
@@ -250,8 +266,15 @@ export function SubscriptionPricingPanel() {
       .sort((a, b) => b.revision - a.revision)[0];
   return (
     <section className={styles.panel} dir="rtl" aria-labelledby="subscription-pricing-title">
-      <h2 id="subscription-pricing-title">قیمت‌گذاری اشتراک</h2>
-      <p>
+      <div className={styles.head}>
+        <h2 id="subscription-pricing-title">قیمت‌گذاری اشتراک</h2>
+        {phase === 'ready' || phase === 'error' ? (
+          <button className="btn" type="button" disabled={reloading} onClick={() => void load()}>
+            تازه‌سازی قیمت‌ها
+          </button>
+        ) : null}
+      </div>
+      <p className={styles.callout}>
         قیمت‌های نسخه‌دار برای خرید جدید؛ بدون تغییر خریدهای قبلی. فروش وب، بازار و سیب‌اپ هنوز فعال
         نشده است.
       </p>
@@ -260,35 +283,38 @@ export function SubscriptionPricingPanel() {
       {phase === 'error' || reloadError ? (
         <p role="alert">دریافت قیمت‌ها ناموفق بود؛ اطلاعات قبلی ممکن است تازه نباشد.</p>
       ) : null}
-      {phase === 'ready' || phase === 'error' ? (
-        <button className="btn" type="button" disabled={reloading} onClick={() => void load()}>
-          تازه‌سازی قیمت‌ها
-        </button>
-      ) : null}
       {phase === 'ready' ? (
         <>
-          <PriceEditor durationDays={180} current={current(180)} onSaved={load} />
-          {catalogPhase === 'hidden' ? null : (
-            <SubscriptionCatalogCard
-              durationDays={180}
-              price={current(180)}
-              term={terms.find((item) => item.durationDays === 180)}
-              phase={catalogPhase}
-              onConfirmed={load}
-            />
-          )}
-          {catalogPhase === 'hidden' ? null : <SibappCatalogCard durationDays={180} />}
-          <PriceEditor durationDays={365} current={current(365)} onSaved={load} />
-          {catalogPhase === 'hidden' ? null : (
-            <SubscriptionCatalogCard
-              durationDays={365}
-              price={current(365)}
-              term={terms.find((item) => item.durationDays === 365)}
-              phase={catalogPhase}
-              onConfirmed={load}
-            />
-          )}
-          {catalogPhase === 'hidden' ? null : <SibappCatalogCard durationDays={365} />}
+          <div className={styles.plan}>
+            <PriceEditor durationDays={180} current={current(180)} onSaved={load} />
+            <div className={styles.channels}>
+              {catalogPhase === 'hidden' ? null : (
+                <SubscriptionCatalogCard
+                  durationDays={180}
+                  price={current(180)}
+                  term={terms.find((item) => item.durationDays === 180)}
+                  phase={catalogPhase}
+                  onConfirmed={load}
+                />
+              )}
+              {catalogPhase === 'hidden' ? null : <SibappCatalogCard durationDays={180} />}
+            </div>
+          </div>
+          <div className={styles.plan}>
+            <PriceEditor durationDays={365} current={current(365)} onSaved={load} />
+            <div className={styles.channels}>
+              {catalogPhase === 'hidden' ? null : (
+                <SubscriptionCatalogCard
+                  durationDays={365}
+                  price={current(365)}
+                  term={terms.find((item) => item.durationDays === 365)}
+                  phase={catalogPhase}
+                  onConfirmed={load}
+                />
+              )}
+              {catalogPhase === 'hidden' ? null : <SibappCatalogCard durationDays={365} />}
+            </div>
+          </div>
           <details>
             <summary>تاریخچهٔ قیمت‌ها — تا ۱۰۰ تغییر اخیر به‌همراه قیمت جاری هر دوره</summary>
             {prices.length === 0 ? (

@@ -92,7 +92,7 @@ export function SibappCatalogCard({ durationDays }: { durationDays: 180 | 365 })
         شناسهٔ آن را اینجا ثبت کنید.
       </p>
       {confirmed ? (
-        <p>
+        <p className={`${styles.chip} ${styles.chipOk}`}>
           شناسهٔ <bdi dir="ltr">{term.confirmedSku}</bdi> تأیید شده است.
         </p>
       ) : (

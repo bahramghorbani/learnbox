@@ -5,7 +5,7 @@
   margin-block-end: 20px;
   border: 1px solid var(--line-soft, #e7e3ff);
   border-radius: var(--radius-lg, 18px);
-  background: var(--lavender-soft, #f3ecff);
+  background: var(--surface, #fff);
   color: var(--ink, #16182b);
   min-width: 0;
 }
@@ -85,4 +85,195 @@
   border: 2px solid var(--purple-ink, #4527a0);
   border-radius: var(--radius, 14px);
   background: var(--surface, #fff);
+}
+
+/* Layout: header row, callout, one block per plan, two channel cards side by side. */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.head button,
+.actions button {
+  margin: 0;
+}
+.callout {
+  padding: 10px 14px;
+  border-inline-start: 4px solid var(--purple, #6b42df);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--lavender-soft, #f3ecff);
+  font-size: 0.9rem;
+}
+.plan {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line, #e4e3e9);
+  border-radius: var(--radius, 14px);
+  background: var(--surface-2, #fbfaff);
+  min-width: 0;
+}
+.plan > form {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.planTitle {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.channels > section {
+  background: var(--surface, #fff);
+}
+.channels h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.current {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+}
+.currentLabel {
+  color: var(--ink-muted, #64748b);
+  font-size: 0.85rem;
+}
+.price {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--lavender-soft, #f3ecff);
+  color: var(--purple-ink, #4527a0);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.field label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.unit {
+  position: relative;
+}
+.unit input {
+  padding-inline-end: 56px;
+}
+.unit span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 12px;
+  display: flex;
+  align-items: center;
+  color: var(--ink-muted, #64748b);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+.hint {
+  margin: 0;
+  color: var(--ink-muted, #64748b);
+  font-size: 0.8rem;
+}
+.actions {
+  display: flex;
+  justify-content: flex-start;
+}
+.confirmBox {
+  padding: 12px;
+  border-radius: var(--radius-sm, 10px);
+  background: var(--lavender-soft, #f3ecff);
+}
+.chipOk {
+  color: #166534;
+  font-weight: 700;
+}
+.chip {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.panel details {
+  border-top: 1px solid var(--line, #e4e3e9);
+  padding-top: 8px;
+}
+
+/* Copy-sheet rows: label, value and copy button on one line instead of three stacked blocks. */
+.channels .fields {
+  gap: 0;
+}
+.channels .fields li {
+  grid-template-columns: minmax(90px, 0.8fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--line-soft, #e7e3ff);
+  line-height: 1.5;
+}
+.channels .fields li:last-child {
+  border-bottom: 0;
+}
+.channels .fields li > span {
+  color: var(--ink-muted, #64748b);
+  font-size: 0.8rem;
+}
+.channels .fields .value {
+  font-size: 0.85rem;
+  text-align: start;
+}
+.channels .fields button {
+  min-height: 32px;
+  margin: 0;
+  padding-block: 2px;
+  padding-inline: 10px;
+  font-size: 0.8rem;
+}
+.panel a:global(.btn) {
+  text-decoration: none;
+}
+
+.panel :global(.btn.primary):disabled {
+  background: var(--line, #e4e3e9);
+  border-color: var(--line, #e4e3e9);
+  color: var(--ink-muted, #475569);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.channels a:global(.btn),
+.channels > section > button:global(.btn) {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+}
+.channels :global(.btn.primary) {
+  box-shadow: none;
 }
