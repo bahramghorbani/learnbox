@@ -48,6 +48,8 @@ suite('subscription catalog — actual migrated PostgreSQL', () => {
     const scoped = new URL(url!);
     scoped.pathname = `/${dbName}`;
     pool = new Pool({ connectionString: scoped.toString(), max: 8 });
+    // DROP DATABASE ... WITH (FORCE) can kill a backend that pool.end() is still closing (57P01).
+    pool.on('error', () => undefined);
     for (const file of readdirSync(directory)
       .filter((f) => /^\d{4}_.+\.sql$/.test(f))
       .sort())
