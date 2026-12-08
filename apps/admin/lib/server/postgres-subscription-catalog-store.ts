@@ -125,4 +125,49 @@ export class PostgresSubscriptionCatalogStore {
       client.release();
     }
   }
+
+  /** SibApp package ids are opaque operator input; the function format-checks and never remaps them. */
+  async confirmSibapp(input: {
+    durationDays: unknown;
+    revision: unknown;
+    packageId: unknown;
+    requestId: string;
+    actorUserId: string;
+  }): Promise<SubscriptionCatalogConfirmResult> {
+    if (
+      (input.durationDays !== 180 && input.durationDays !== 365) ||
+      typeof input.revision !== 'number' ||
+      !Number.isInteger(input.revision) ||
+      input.revision < 1 ||
+      typeof input.packageId !== 'string' ||
+      !/^[A-Za-z0-9_-]{3,64}$/.test(input.packageId) ||
+      !uuid.test(input.requestId) ||
+      !uuid.test(input.actorUserId)
+    )
+      return { status: 'invalid' };
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        'SELECT * FROM admin_confirm_sibapp_subscription_sku($1,$2,$3,$4,$5,$6)',
+        [input.durationDays, input.revision, input.packageId, input.requestId, input.actorUserId,
+          'Operator created this SibApp subscription package'],
+      );
+      return { status: 'confirmed', sku: String(result.rows[0].sku_id) };
+    } catch (error) {
+      switch ((error as { code?: string }).code) {
+        case '42501':
+          return { status: 'forbidden' };
+        case '22023':
+          return { status: 'invalid' };
+        case '40001':
+          return { status: 'stale' };
+        case '23505':
+          return { status: 'conflict' };
+        default:
+          throw error;
+      }
+    } finally {
+      client.release();
+    }
+  }
 }

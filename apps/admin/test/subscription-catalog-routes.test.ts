@@ -61,6 +61,7 @@ function deps() {
     store: {
       list: vi.fn(async () => ({ status: 'ok' as const, terms: [term] })),
       confirm: vi.fn(async () => ({ status: 'confirmed' as const, sku: term.expectedSku })),
+      confirmSibapp: vi.fn(async () => ({ status: 'confirmed' as const, sku: 'sib-pkg-180' })),
     },
     now: () => now,
   };
@@ -99,6 +100,26 @@ describe('subscription catalog routes', () => {
     const stale = createSubscriptionCatalogRoutes({ ...d, sessionStore: sessions(false) });
     expect((await stale.POST(request())).status).toBe(428);
     expect(d.store.confirm).not.toHaveBeenCalled();
+  });
+
+  it('routes SibApp confirmations only with provider+packageId together, actor from session', async () => {
+    const d = deps();
+    const routes = createSubscriptionCatalogRoutes(d);
+    const body = { durationDays: 180, revision: 1, provider: 'sibapp', packageId: 'sib-pkg-180' };
+    const ok = await routes.POST(request(body));
+    expect(ok.status).toBe(200);
+    expect(d.store.confirmSibapp).toHaveBeenCalledWith({
+      durationDays: 180, revision: 1, packageId: 'sib-pkg-180', requestId: key, actorUserId: actor,
+    });
+    expect(d.store.confirm).not.toHaveBeenCalled();
+    for (const bad of [
+      { durationDays: 180, revision: 1, provider: 'sibapp' },
+      { durationDays: 180, revision: 1, packageId: 'sib-pkg-180' },
+      { ...body, provider: 'bazaar' },
+      { ...body, extra: 1 },
+    ])
+      expect((await routes.POST(request(bad))).status).toBe(400);
+    expect(d.store.confirmSibapp).toHaveBeenCalledTimes(1);
   });
 
   it('bounds streamed bodies and binds confirmation actor only from the session', async () => {

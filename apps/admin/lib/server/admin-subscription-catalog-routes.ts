@@ -14,7 +14,7 @@ type Dependencies = {
   enabled: boolean;
   config: AdminAuthConfig;
   sessionStore?: Parameters<typeof loadAdminSession>[2];
-  store?: Pick<PostgresSubscriptionCatalogStore, 'list' | 'confirm'>;
+  store?: Pick<PostgresSubscriptionCatalogStore, 'list' | 'confirm' | 'confirmSibapp'>;
   now?: () => Date;
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -80,7 +80,11 @@ export function createSubscriptionCatalogRoutes(dependencies: Dependencies) {
       const body = await readBody(request);
       if (
         !body ||
-        Object.keys(body).some((key) => key !== 'durationDays' && key !== 'revision') ||
+        Object.keys(body).some(
+          (key) => !['durationDays', 'revision', 'provider', 'packageId'].includes(key),
+        ) ||
+        (body.provider !== undefined && body.provider !== 'sibapp') ||
+        (body.provider === 'sibapp') !== (body.packageId !== undefined) ||
         (body.durationDays !== 180 && body.durationDays !== 365) ||
         typeof body.revision !== 'number' ||
         !Number.isInteger(body.revision) ||
@@ -90,12 +94,16 @@ export function createSubscriptionCatalogRoutes(dependencies: Dependencies) {
       const requestId = request.headers.get('idempotency-key') ?? '';
       if (!uuid.test(requestId)) return json({ code: 'invalid_request' }, 400);
       try {
-        const result = await dependencies.store!.confirm({
+        const input = {
           durationDays: body.durationDays,
           revision: body.revision,
           requestId,
           actorUserId: active.userId,
-        });
+        };
+        const result =
+          body.provider === 'sibapp'
+            ? await dependencies.store!.confirmSibapp({ ...input, packageId: body.packageId })
+            : await dependencies.store!.confirm(input);
         if (result.status === 'confirmed')
           return json({ sku: result.sku, saleStatus: 'not_enabled' });
         if (result.status === 'forbidden') return json({ code: 'not_found' }, 404);
