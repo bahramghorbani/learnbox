@@ -8,6 +8,7 @@ import { normalizeIntegerInput } from '../../lib/digits';
 import type { SubscriptionPrice } from '../../lib/server/postgres-subscription-prices-store';
 import type { SubscriptionCatalogTerm } from '../../lib/server/postgres-subscription-catalog-store';
 import { faNum } from './fa-digits';
+import { SibappCatalogCard } from './SibappCatalogCard';
 import { SubscriptionCatalogCard, type CatalogPhase } from './SubscriptionCatalogCard';
 import {
   createIdempotencyKey,
@@ -276,6 +277,7 @@ export function SubscriptionPricingPanel() {
               onConfirmed={load}
             />
           )}
+          {catalogPhase === 'hidden' ? null : <SibappCatalogCard durationDays={180} />}
           <PriceEditor durationDays={365} current={current(365)} onSaved={load} />
           {catalogPhase === 'hidden' ? null : (
             <SubscriptionCatalogCard
@@ -286,6 +288,7 @@ export function SubscriptionPricingPanel() {
               onConfirmed={load}
             />
           )}
+          {catalogPhase === 'hidden' ? null : <SibappCatalogCard durationDays={365} />}
           <details>
             <summary>تاریخچهٔ قیمت‌ها — تا ۱۰۰ تغییر اخیر به‌همراه قیمت جاری هر دوره</summary>
             {prices.length === 0 ? (

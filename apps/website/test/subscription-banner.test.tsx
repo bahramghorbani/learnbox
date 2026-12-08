@@ -70,6 +70,33 @@ describe('subscription banner: actual mounted component with synthetic HTTP', ()
     );
     return requestPurchase;
   }
+  it('ios_sibapp buys via requestPurchase and restores only through the server route', async () => {
+    vi.stubEnv('NEXT_PUBLIC_LEARNBOX_NATIVE_SUBSCRIPTIONS_ENABLED', 'true');
+    const requestPurchase = vi.fn(() => JSON.stringify({ status: 'pending' }));
+    (window as Window & { LearnBoxNative?: unknown }).LearnBoxNative = {
+      getStoreChannel: () => 'ios_sibapp',
+      requestPurchase,
+    };
+    fetcher.mockImplementation(async (url: string) =>
+      response(
+        url === '/api/store/subscriptions/native/sibapp'
+          ? { offers: [{ durationDays: 180, amountTomans: 550000 }] }
+          : { ...metadata, available: false, offers: [] },
+      ),
+    );
+    await mount();
+    await click('۱۸۰');
+    fetcher.mockResolvedValueOnce(response({ sku: 'pkg-180', developerPayload: 'a'.repeat(64) }));
+    await click('تأیید و خرید');
+    expect(requestPurchase).toHaveBeenCalledWith('pkg-180', 'a'.repeat(64));
+    fetcher.mockResolvedValueOnce(response({ restored: 0, results: ['not_paid'] }));
+    await click('بازیابی');
+    const call = fetcher.mock.calls.find(
+      (c) => c[0] === '/api/store/subscriptions/native/sibapp/restore',
+    );
+    expect(call?.[1]).toMatchObject({ method: 'POST' });
+    expect(container.textContent).toContain('هنوز قطعی نیست');
+  });
   it.each(['verified', 'already_processed', 'needs_review', 'network', 'cancelled'])(
     'native purchase %s never follows web checkout',
     async (outcome) => {

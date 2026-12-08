@@ -48,6 +48,8 @@ suite('subscription catalog — actual migrated PostgreSQL', () => {
     const scoped = new URL(url!);
     scoped.pathname = `/${dbName}`;
     pool = new Pool({ connectionString: scoped.toString(), max: 8 });
+    // DROP DATABASE ... WITH (FORCE) can kill a backend that pool.end() is still closing (57P01).
+    pool.on('error', () => undefined);
     for (const file of readdirSync(directory)
       .filter((f) => /^\d{4}_.+\.sql$/.test(f))
       .sort())
@@ -209,5 +211,59 @@ suite('subscription catalog — actual migrated PostgreSQL', () => {
         args: 'term_days integer, expected_revision integer, request_id uuid, actor uuid, change_reason text',
       },
     ]);
+  });
+
+  it('maps SibApp packages once per price version, replays, and refuses remaps/foreign ids', async () => {
+    const sib = (
+      days: 180 | 365,
+      revision: number,
+      packageId: string,
+      id = randomUUID(),
+      actor = admin,
+    ) =>
+      catalog.confirmSibapp({
+        durationDays: days,
+        revision,
+        packageId,
+        requestId: id,
+        actorUserId: actor,
+      });
+    const current = (
+      await pool.query(
+        'SELECT max(revision)::int AS r FROM subscription_price_versions WHERE duration_days=180',
+      )
+    ).rows[0].r;
+    expect(await sib(180, current, 'bad id!')).toEqual({ status: 'invalid' });
+    expect(await sib(180, current, 'sib-pkg-180', randomUUID(), publisher)).toEqual({
+      status: 'forbidden',
+    });
+    expect(await sib(180, current - 1, 'sib-pkg-180')).toEqual({ status: 'stale' });
+    const id = randomUUID();
+    expect(await sib(180, current, 'sib-pkg-180', id)).toEqual({
+      status: 'confirmed',
+      sku: 'sib-pkg-180',
+    });
+    expect(await sib(180, current, 'sib-pkg-180', id)).toEqual({
+      status: 'confirmed',
+      sku: 'sib-pkg-180',
+    });
+    expect(await sib(180, current, 'sib-other', id)).toEqual({ status: 'conflict' });
+    expect(await sib(180, current, 'sib-other')).toEqual({ status: 'conflict' });
+    const listed = await catalog.listSibapp(admin);
+    expect(listed.status === 'ok' && listed.terms[0]).toMatchObject({
+      durationDays: 180,
+      confirmedSku: 'sib-pkg-180',
+      offerable: true,
+    });
+    expect(await catalog.listSibapp(publisher)).toEqual({ status: 'forbidden' });
+    await prices.set(price(365, 995000));
+    expect(await sib(365, 1, 'sib-pkg-180')).toEqual({ status: 'conflict' });
+    expect(
+      (
+        await pool.query(
+          "SELECT count(*)::int AS n FROM native_subscription_catalog WHERE provider='sibapp'",
+        )
+      ).rows[0].n,
+    ).toBe(1);
   });
 });

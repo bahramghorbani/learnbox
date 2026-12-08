@@ -1,4 +1,5 @@
 import { bazaarSubscriptionVerifierFromEnvironment } from '../../../../../../../lib/bazaar-iab';
+import { sibappSubscriptionVerifierFromEnvironment } from '../../../../../../../lib/sibapp-iab';
 import { Pool } from 'pg';
 import { authenticateLearner } from '../../../../../../../lib/learner-auth';
 import { guardMutation } from '../../../../../../../lib/mutation-guard';
@@ -32,7 +33,9 @@ export async function POST(
   const configured =
     store.provider === 'cafe_bazaar'
       ? bazaarSubscriptionVerifierFromEnvironment()
-      : store.verifierFromEnvironment();
+      : store.provider === 'sibapp'
+        ? sibappSubscriptionVerifierFromEnvironment()
+        : null;
   if (!configured || !process.env.DATABASE_URL)
     return Response.json({ error: 'unavailable' }, { status: 503, headers });
   let body: { sku?: unknown; purchaseToken?: unknown; developerPayload?: unknown };

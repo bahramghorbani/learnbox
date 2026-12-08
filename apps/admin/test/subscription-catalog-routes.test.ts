@@ -61,6 +61,20 @@ function deps() {
     store: {
       list: vi.fn(async () => ({ status: 'ok' as const, terms: [term] })),
       confirm: vi.fn(async () => ({ status: 'confirmed' as const, sku: term.expectedSku })),
+      listSibapp: vi.fn(async () => ({
+        status: 'ok' as const,
+        terms: [
+          {
+            durationDays: 180 as const,
+            revision: 1,
+            priceTomans: 550000,
+            confirmedSku: null,
+            confirmedAt: null,
+            offerable: false,
+          },
+        ],
+      })),
+      confirmSibapp: vi.fn(async () => ({ status: 'confirmed' as const, sku: 'sib-pkg-180' })),
     },
     now: () => now,
   };
@@ -101,6 +115,30 @@ describe('subscription catalog routes', () => {
     expect(d.store.confirm).not.toHaveBeenCalled();
   });
 
+  it('routes SibApp confirmations only with provider+packageId together, actor from session', async () => {
+    const d = deps();
+    const routes = createSubscriptionCatalogRoutes(d);
+    const body = { durationDays: 180, revision: 1, provider: 'sibapp', packageId: 'sib-pkg-180' };
+    const ok = await routes.POST(request(body));
+    expect(ok.status).toBe(200);
+    expect(d.store.confirmSibapp).toHaveBeenCalledWith({
+      durationDays: 180,
+      revision: 1,
+      packageId: 'sib-pkg-180',
+      requestId: key,
+      actorUserId: actor,
+    });
+    expect(d.store.confirm).not.toHaveBeenCalled();
+    for (const bad of [
+      { durationDays: 180, revision: 1, provider: 'sibapp' },
+      { durationDays: 180, revision: 1, packageId: 'sib-pkg-180' },
+      { ...body, provider: 'bazaar' },
+      { ...body, extra: 1 },
+    ])
+      expect((await routes.POST(request(bad))).status).toBe(400);
+    expect(d.store.confirmSibapp).toHaveBeenCalledTimes(1);
+  });
+
   it('bounds streamed bodies and binds confirmation actor only from the session', async () => {
     const d = deps();
     const routes = createSubscriptionCatalogRoutes(d);
@@ -125,6 +163,19 @@ describe('subscription catalog routes', () => {
     });
   });
 
+  it('GET ?provider=sibapp lists SibApp terms (no Bazaar sheet, no write)', async () => {
+    const d = deps();
+    const response = await createSubscriptionCatalogRoutes(d).GET(
+      new Request(`${config.origin}/api/store/subscription-catalog?provider=sibapp`, {
+        headers: { cookie: '__Host-learnbox_admin_session=' + 't'.repeat(40) },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).terms[0].priceTomans).toBe(550000);
+    expect(d.store.listSibapp).toHaveBeenCalledWith(actor);
+    expect(d.store.list).not.toHaveBeenCalled();
+    expect(d.store.confirmSibapp).not.toHaveBeenCalled();
+  });
   it('GET is read-only and serves a nosniff Bazaar text attachment in rials', async () => {
     const d = deps();
     const routes = createSubscriptionCatalogRoutes(d);
