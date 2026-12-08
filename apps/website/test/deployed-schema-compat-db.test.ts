@@ -277,7 +277,7 @@ suite('deployed application version against the expanded schema', () => {
       `SELECT count(*)::int AS n FROM information_schema.tables
         WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
     );
-    // +27 (including 0078's native_purchase_bindings and 0079's native_subscription_catalog):
+    // +28 (including 0078's native_purchase_bindings and 0079's native_subscription_catalog):
     // 0039 adds purchase_orders and purchase_order_events; 0040 adds pack-media jobs/items;
     // 0045 adds splash_media_objects (database-backed splash storage, no Blob token needed); 0046
     // adds push_subscriptions (daily review-reminder push notification, LB-B19); 0052 adds
@@ -290,6 +290,7 @@ suite('deployed application version against the expanded schema', () => {
     // the existing Passkey flow, nothing dropped or renamed). 0070 adds support_tickets.
     // 0072 adds immutable subscription_price_versions; no seed, checkout or entitlement change.
     // 0081 adds only SECURITY DEFINER catalog functions, so it adds no table to this count.
-    expect(expandedTables.rows[0].n - deployedTables.rows[0].n).toBe(27);
+    // 0083 adds sibapp_subscription_intents (SibApp purchase binding nonces).
+    expect(expandedTables.rows[0].n - deployedTables.rows[0].n).toBe(28);
   });
 });
