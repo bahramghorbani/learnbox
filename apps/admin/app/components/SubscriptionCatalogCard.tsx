@@ -122,7 +122,7 @@ export function SubscriptionCatalogCard({
   return (
     <section className={styles.editor} aria-labelledby={`catalog-title-${durationDays}`}>
       <h3 id={`catalog-title-${durationDays}`}>{heading}</h3>
-      <p className={styles.chip}>{chip}</p>
+      <p className={confirmed ? `${styles.chip} ${styles.chipOk}` : styles.chip}>{chip}</p>
       {phase === 'loading' ? <p role="status">در حال دریافت وضعیت کاتالوگ…</p> : null}
       {phase === 'error' ? (
         <p role="alert">دریافت وضعیت کاتالوگ ناموفق بود؛ اطلاعات قبلی ممکن است تازه نباشد.</p>
@@ -134,24 +134,27 @@ export function SubscriptionCatalogCard({
             بازار اشتراک را خودکار تمدید می‌کند و با تغییر قیمت در لرن‌باکس، برای قیمت تازه باید
             محصول تازه با شناسهٔ تازه بسازید.
           </p>
-          <ul className={styles.fields}>
-            {fields.map((field) => (
-              <li key={field.label}>
-                <span>{field.label}</span>
-                <bdi dir="ltr" className={styles.value}>
-                  {field.value}
-                </bdi>
-                <button
-                  type="button"
-                  className="btn"
-                  aria-label={`کپی ${field.label}`}
-                  onClick={() => void copy(field.label, field.value)}
-                >
-                  کپی
-                </button>
-              </li>
-            ))}
-          </ul>
+          <details>
+            <summary>نمایش برگهٔ ثبت محصول</summary>
+            <ul className={styles.fields}>
+              {fields.map((field) => (
+                <li key={field.label}>
+                  <span>{field.label}</span>
+                  <bdi dir="ltr" className={styles.value}>
+                    {field.value}
+                  </bdi>
+                  <button
+                    type="button"
+                    className="btn"
+                    aria-label={`کپی ${field.label}`}
+                    onClick={() => void copy(field.label, field.value)}
+                  >
+                    کپی
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
           <a className="btn" href={`/api/store/subscription-catalog?term=${durationDays}`} download>
             دریافت برگهٔ کامل
           </a>
