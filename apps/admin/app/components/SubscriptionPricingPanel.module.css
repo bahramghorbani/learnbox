@@ -277,3 +277,35 @@
 .channels :global(.btn.primary) {
   box-shadow: none;
 }
+
+/* Polish: UUID on its own LTR line, readable button and helper text, even spacing. */
+.chip bdi {
+  display: block;
+  direction: ltr;
+  text-align: start;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  margin-block: 2px;
+}
+.panel button,
+.panel a:global(.btn) {
+  font-size: 0.9rem;
+  min-height: 44px;
+}
+.channels .fields button {
+  min-height: 36px;
+}
+.hint {
+  font-size: 0.85rem;
+  color: #475569;
+}
+.channels > section {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.channels > section > p {
+  margin: 0;
+  line-height: 1.8;
+}
