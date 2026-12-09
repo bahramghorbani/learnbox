@@ -276,6 +276,8 @@ describe('PostgresStoreListingsStore (M2.1)', () => {
     // The pack is the driving table: the Store keeps no catalogue of its own.
     const select = client.calls.find((call) => call.sql.includes('FROM packs p'));
     expect(select?.sql).toContain('LEFT JOIN store_listings');
+    // Archived packs (test/retired) never show in the Store panel.
+    expect(select?.sql).toContain("p.status <> 'archived'");
   });
 
   it('refuses to read the commercial catalogue without an editorial role', async () => {
