@@ -223,6 +223,7 @@ export class PostgresStoreListingsStore {
       }
       const result = await client.query(
         `${PostgresStoreListingsStore.selectSql}
+         WHERE p.status <> 'archived'
          ORDER BY s.featured DESC NULLS LAST, s.display_order NULLS LAST, p.id`,
       );
       return { status: 'ok', rows: result.rows.map(PostgresStoreListingsStore.toRow) };
