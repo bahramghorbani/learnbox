@@ -28,7 +28,9 @@ type SubscriptionBody = {
   start?: unknown;
   end?: unknown;
 };
-const providerTimestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/;
+// Sibapp sends zone-less UTC stamps (`2027-06-07T18:20:20`; proven against intent vs create_time).
+const providerTimestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)?$/;
+const asUtc = (stamp: string) => (/(?:Z|[+-]\d\d:\d\d)$/.test(stamp) ? stamp : `${stamp}Z`);
 
 export function createSibappVerifier(
   config: SibappConfig,
@@ -100,8 +102,8 @@ export function createSibappSubscriptionVerifier(
       return {
         status: 'paid',
         developerPayload: term.developer_payload,
-        startsAt: term.start,
-        expiresAt: term.end,
+        startsAt: asUtc(term.start),
+        expiresAt: asUtc(term.end),
       };
     } catch {
       return { status: 'error' };

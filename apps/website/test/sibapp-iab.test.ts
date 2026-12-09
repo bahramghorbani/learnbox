@@ -85,7 +85,7 @@ describe('Sibapp receipt verifier', () => {
     );
   });
 
-  it('fails closed when the provider term has no explicit timezone', async () => {
+  it('reads the real Sibapp zone-less term as UTC (regression: it was rejected as an error)', async () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(json(200, { ...receipt(), developer_payload: 'a'.repeat(64) }))
@@ -93,18 +93,40 @@ describe('Sibapp receipt verifier', () => {
         json(200, {
           id: 'P1',
           developer_payload: 'a'.repeat(64),
-          start: '2026-01-01T00:00:00',
-          end: '2026-06-30T00:00:00',
+          start: '2026-12-09T20:31:29',
+          end: '2027-06-07T20:31:29',
         }),
       );
     await expect(
       createSibappSubscriptionVerifier(
         config,
         fetchImpl as unknown as typeof fetch,
-      )({
-        sku: 'pkg-1',
-        purchaseToken: 'P1',
-      }),
+      )({ sku: 'pkg-1', purchaseToken: 'P1' }),
+    ).resolves.toEqual({
+      status: 'paid',
+      developerPayload: 'a'.repeat(64),
+      startsAt: '2026-12-09T20:31:29Z',
+      expiresAt: '2027-06-07T20:31:29Z',
+    });
+  });
+
+  it('still fails closed on a malformed provider term', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json(200, { ...receipt(), developer_payload: 'a'.repeat(64) }))
+      .mockResolvedValueOnce(
+        json(200, {
+          id: 'P1',
+          developer_payload: 'a'.repeat(64),
+          start: 'soon',
+          end: '2026-06-30',
+        }),
+      );
+    await expect(
+      createSibappSubscriptionVerifier(
+        config,
+        fetchImpl as unknown as typeof fetch,
+      )({ sku: 'pkg-1', purchaseToken: 'P1' }),
     ).resolves.toEqual({ status: 'error' });
   });
 
