@@ -11,6 +11,14 @@ continues that numbering under `learner/v…`. Admin Web's first release is `adm
 A deployment is not a release. A component may run in Production without appearing in this file;
 its deployment evidence belongs in `docs/release/` and its live facts in `PROJECT_STATE.md`.
 
+## admin/v1.8.1 — Store panel hides archived packs (released 2026-12-09)
+
+Release commit `f140e25e4845d469adeb3361b1ea8ac0bac9d17f`, image
+`sha256:5fafde4e634497e356f4a00b4d27f0554057a097426f582c48fe58776101b307`.
+
+- The Admin Store list no longer shows archived (test or retired) packs. Rows stay in the database; no schema or data change.
+- Subscription pricing panel remains default-off.
+
 ## learner/v1.8.0 — جست‌وجوی یکپارچهٔ دیکشنری و واژه‌ها (released 2026-11-29)
 
 Release commit `f3e38ca0f79b5eea2bc3cdf40c61db3d15d5f19d`, image

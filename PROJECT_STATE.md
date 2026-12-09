@@ -229,7 +229,7 @@ Products version independently; `docs/release/VERSIONING.md` is the authoritativ
 | Product     | Version on `main` | Tag namespace    | Latest release / store state                                                    |
 | ----------- | ----------------- | ---------------- | ------------------------------------------------------------------------------- |
 | Learner PWA | `1.8.0`           | `learner/vX.Y.Z` | `learner/v1.8.0`; Production image `sha256:5d28666a…`, healthy                  |
-| Admin Web   | `1.5.0`           | `admin/vX.Y.Z`   | `admin/v1.5.0`; Production image `sha256:a906ab1b…`, healthy                    |
+| Admin Web   | `1.8.1`           | `admin/vX.Y.Z`   | `admin/v1.8.1`; Production image `sha256:5fafde4e…`, healthy                    |
 | Landing     | `1.0.1`           | `landing/vX.Y.Z` | `landing/v1.0.1`; Production image `sha256:e7f7bcea…`, healthy                  |
 | Android     | `0.1.2+3`         | `android/vX.Y.Z` | `android/v0.1.2`; live on Myket, disabled on Café Bazaar (Play Protect) → 0.1.1 |
 | iOS         | `0.1.1+2`         | `ios/vX.Y.Z`     | `ios/v0.1.1`; live on Sibapp                                                    |
