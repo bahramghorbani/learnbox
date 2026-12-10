@@ -171,22 +171,11 @@ export function dictionaryPublic() {
   return process.env.LEARNBOX_DICTIONARY_PUBLIC === 'true' && dictionaryEnabled();
 }
 
-/** Keep bare translations usable in the dictionary, but do not offer them to search engines. */
-export function indexable(pos: string | null, exampleCount: number): boolean {
-  return pos !== null || exampleCount > 0;
-}
-
-/** Headwords with more than a bare translation, most frequent first. */
+/** Every headword, most frequent first: the dictionary's crawlable pages. */
 export function lemmas(): string[] {
   return (
-    open()
-      .prepare(
-        "SELECT lemma, pos, json_array_length(data, '$.examples') AS exampleCount FROM entry ORDER BY freq DESC, lemma",
-      )
-      .all() as { lemma: string; pos: string | null; exampleCount: number | null }[]
-  )
-    .filter((r) => indexable(r.pos, r.exampleCount ?? 0))
-    .map((r) => r.lemma);
+    open().prepare('SELECT lemma FROM entry ORDER BY freq DESC, lemma').all() as { lemma: string }[]
+  ).map((r) => r.lemma);
 }
 
 /** When the live release was published: the honest last-modified date of the dictionary. */

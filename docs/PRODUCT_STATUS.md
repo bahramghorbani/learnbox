@@ -105,14 +105,6 @@ No live migration, provider call, sale, deploy, tag, or activation occurred.
 
 ## Public dictionary — 2026-11-04
 
-- Search Console follow-up (candidate, not deployed): Google reported seven dictionary Soft 404s,
-  two historical 5xx responses and a large discovered/crawled-not-indexed backlog. All seven Soft
-  404 headwords have neither part-of-speech data nor an example in the current published release;
-  18,310 entries share that condition. The owner approved keeping those pages usable for visitors
-  while excluding them from the sitemap and returning `noindex,follow`; entries with a part of
-  speech or example remain eligible. This is not proof that Google will index eligible pages or
-  that every reported exclusion shares the same cause. The reported 5xx URLs currently return 200;
-  no historical outage cause has been proven. Production and Google validation remain pending.
 - **German–Persian dictionary (`learnboxapp.com/dictionary`): Owner preview live (noindex, unlinked, not in sitemap).** Owner approved the plan
   and locked the visual design (`docs/design/dictionary/index.html`, screenshots in `shots/`).
   Serving boundary: [ADR 0017](architecture/ADR/0017-public-dictionary-read-only-release-file.md) —
