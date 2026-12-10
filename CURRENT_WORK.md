@@ -4,15 +4,6 @@
 
 ## Active work
 
-**Dictionary Search Console SEO — branch `fix/dictionary-seo-thin-pages` (candidate, not deployed).**
-Google reports seven Soft 404 dictionary URLs, two historical 5xx URLs and large indexing backlogs.
-All seven Soft 404 entries are among 18,310 headwords lacking both part-of-speech and examples
-in the current published release (read-only SQLite check). Owner approved excluding these bare
-translations from sitemap and marking their otherwise available pages `noindex,follow`. Code and
-fixture test are scoped to the public landing app; version candidate 1.0.2. A new production
-artifact, deployment, Search Console validation and Google recrawl are separate steps. The two
-5xx URLs now return 200 but historical root cause is unproven; no claim of fixing those responses.
-
 **Native Bazaar/Sibapp binding follow-up — partial, dormant.** Migration 0078 adds hashed
 single-use account binding for opt-in permanent-pack initiation; the default-off flag preserves
 old clients. PostgreSQL replay/wrong-account/expiry tests and iOS Foundation checks passed.
