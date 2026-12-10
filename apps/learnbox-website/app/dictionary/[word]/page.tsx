@@ -5,6 +5,7 @@ import {
   distractors,
   existing,
   getEntry,
+  indexable,
   resolveLemma,
   type Entry,
   storedSpelling,
@@ -45,6 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description: description.slice(0, 300),
     alternates: { canonical: wordHref(e.lemma) },
+    robots: indexable(e.pos, e.examples.length) ? undefined : { index: false, follow: true },
     openGraph: { title, description: description.slice(0, 200), type: 'article' },
   };
 }
