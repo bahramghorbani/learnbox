@@ -5307,6 +5307,10 @@ p {
   background: #e2f5e9;
   color: #177b48;
 }
+.is-failed .checkout-result-icon {
+  background: #fff0f2;
+  color: #a51f35;
+}
 .is-pending .checkout-result-icon {
   background: #fff3dc;
   color: #a96300;

@@ -59,6 +59,17 @@ export function CheckoutResultClient({ purchaseId }: { purchaseId: string }) {
   }, [purchaseId]);
 
   const verified = receipt?.status === 'verified';
+  const failed = receipt?.status === 'failed' || receipt?.status === 'cancelled';
+  const title = verified
+    ? 'پرداخت با موفقیت انجام شد'
+    : failed
+      ? 'تراکنش ناموفق بود'
+      : 'وضعیت پرداخت هنوز نهایی نشده است';
+  const statusMessage = verified
+    ? 'اشتراک شما فعال است و به همهٔ بسته‌ها دسترسی دارید.'
+    : failed
+      ? 'این تراکنش نهایی نشد و اشتراکی فعال نشده است.'
+      : message;
 
   return (
     <main className="checkout-shell" lang="fa" dir="rtl">
@@ -67,15 +78,13 @@ export function CheckoutResultClient({ purchaseId }: { purchaseId: string }) {
           <span aria-hidden="true">LB</span> LearnBox
         </header>
         <section
-          className={`checkout-card checkout-receipt ${verified ? 'is-success' : 'is-pending'}`}
+          className={`checkout-card checkout-receipt ${verified ? 'is-success' : failed ? 'is-failed' : 'is-pending'}`}
         >
           <div className="checkout-result-icon" aria-hidden="true">
-            {verified ? '✓' : '!'}
+            {verified ? '✓' : failed ? '×' : '!'}
           </div>
-          <h1>{verified ? 'پرداخت با موفقیت انجام شد' : 'وضعیت پرداخت هنوز نهایی نشده است'}</h1>
-          <p role="status">
-            {verified ? 'اشتراک شما فعال است و به همهٔ بسته‌ها دسترسی دارید.' : message}
-          </p>
+          <h1>{title}</h1>
+          <p role="status">{statusMessage}</p>
           {receipt && (
             <div className="checkout-receipt-details">
               {receipt.durationDays && (
