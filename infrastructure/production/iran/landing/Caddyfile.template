@@ -70,10 +70,23 @@ app.learnboxapp.com {
 	import learner_app
 }
 
-# Subscription checkout uses a separate host so its Host-only checkout session can never be
-# presented to the learner app or an embedded native-store WebView.
+# Subscription checkout exposes only its pages, APIs, static assets and the gateway callback.
+# The callback verifies stored server-side evidence before it redirects to the receipt; it cannot grant
+# access from query parameters alone.
 checkout.learnboxapp.com {
-	import learner_app
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Cache-Control "no-store"
+		X-Robots-Tag "noindex"
+	}
+	@checkout path /checkout /checkout/* /api/checkout/* /api/store/purchase/callback /_next/static/*
+	handle @checkout {
+		reverse_proxy learner-app:3000
+	}
+	handle {
+		respond "Not Found" 404
+	}
 }
 
 # TEMPORARY CONTAINMENT 2026-09-30 (LB-B30/B31): Admin is fixed-404 until proven safe.
