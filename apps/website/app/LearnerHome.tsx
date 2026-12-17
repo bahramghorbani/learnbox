@@ -51,16 +51,15 @@ import { InviteGate } from './components/InviteGate';
 import { resolveInviteGateMode } from './alpha-invite-mode';
 import { resolveLearnerAuthMode } from './learner-auth-mode';
 import { PronunciationButton } from './components/PronunciationButton';
-import { Bobo } from './components/Bobo';
 import { OnboardingGoal } from './components/OnboardingGoal';
 import { OnboardingTour } from './components/OnboardingTour';
 import { ProgressScreen } from './components/ProgressScreen';
 import { StoreScreen } from './components/StoreScreen';
 import { PaymentResultScreen } from './components/PaymentResultScreen';
-import { SupportivePlusOffer } from './components/SupportivePlusOffer';
+import { CompletionScreen, type CompletionSecondary } from './components/CompletionScreen';
+import { primeCompletionSound } from './completion-sound';
 import { DictionarySection } from './components/DictionarySection';
 import { personalWordLimit } from './product-experience';
-import { resolveSupportivePlusOffer } from './paywall';
 import { buildStartMediaSources, resolveStartMediaMode, type StartMediaMode } from './start-media';
 import { StartMediaVisual } from './components/StartMediaVisual';
 import type { StartSliceItem } from './start-slice';
@@ -268,8 +267,7 @@ export function LearnerHome({
    */
   const [reviewSyncBlocked, setReviewSyncBlocked] = useState(false);
   const [resumableSessionIndex, setResumableSessionIndex] = useState<number | null>(null);
-  const [completedSessions, setCompletedSessions] = useState(0);
-  const [plusOfferDismissed, setPlusOfferDismissed] = useState(false);
+  const [completionSecondary, setCompletionSecondary] = useState<CompletionSecondary>(null);
   const [startMediaMode, setStartMediaMode] = useState<StartMediaMode>('placeholder');
   const [isRecordingGrade, setIsRecordingGrade] = useState(false);
   const [profileIdentity, setProfileIdentity] = useState<
@@ -412,7 +410,6 @@ export function LearnerHome({
     setTemporaryAccessPaused(false);
     setTemporaryAccessVersion((version) => version + 1);
     setScreen('today');
-    setCompletedSessions(0);
     setServerFaces([]);
     setServerSnapshot(null);
     setServerStateOwner(null);
@@ -1076,6 +1073,66 @@ export function LearnerHome({
     };
   }, [authenticated, isServerOtp, sessionUserId, screen, leagueScreenActive, leagueReadNonce]);
 
+  // No optimistic rank: read only after the final review has reached the server. An offline or
+  // rejected review keeps the celebration, but suppresses both server-dependent cards.
+  useEffect(() => {
+    setCompletionSecondary(null);
+    if (
+      screen !== 'complete' ||
+      !authenticated ||
+      !isServerOtp ||
+      !sessionUserId ||
+      pendingReviewCount !== 0 ||
+      reviewSyncBlocked
+    )
+      return;
+    let cancelled = false;
+    const expectedUserId = sessionUserId;
+    void (async () => {
+      let freshLeague: LeagueData | null = null;
+      try {
+        const response = await fetch('/api/learner/league', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (response.ok) freshLeague = parseLeague(await response.json());
+      } catch {
+        /* No stale league card on read failure. */
+      }
+      if (cancelled || activeSessionSubjectRef.current !== expectedUserId) return;
+      setLeague(freshLeague);
+      setCompletionSecondary(
+        freshLeague && freshLeague.league.state !== 'opted_out'
+          ? { kind: 'league', data: freshLeague }
+          : null,
+      );
+      try {
+        const response = await fetch('/api/learner/completion-offer', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'claim' }),
+        });
+        if (!response.ok) return;
+        const result: unknown = await response.json();
+        if (!result || typeof result !== 'object') return;
+        const offer = result as { offered?: unknown; checkoutUrl?: unknown };
+        if (
+          !cancelled &&
+          activeSessionSubjectRef.current === expectedUserId &&
+          offer.offered === true &&
+          offer.checkoutUrl === 'https://checkout.learnboxapp.com/checkout'
+        )
+          setCompletionSecondary({ kind: 'offer', checkoutUrl: offer.checkoutUrl });
+      } catch {
+        /* The league card remains; a failed commercial call is invisible. */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [screen, authenticated, isServerOtp, sessionUserId, pendingReviewCount, reviewSyncBlocked]);
+
   useEffect(() => {
     if (screen === 'league' && !leagueNavEnabled) setScreen('today');
   }, [screen, leagueNavEnabled]);
@@ -1323,10 +1380,10 @@ export function LearnerHome({
       return;
     }
 
+    if (soundEnabled) primeCompletionSound();
     clearReviewSession(getDeviceStorage(), reviewSessionStorageKey);
     setSessionItems(null);
     setResumableSessionIndex(null);
-    setCompletedSessions((sessions) => sessions + 1);
     setScreen('complete');
   };
   const addPersonalWord = () => {
@@ -1691,40 +1748,28 @@ export function LearnerHome({
     const response = binaryAnswer
       ? binaryAnswers.find((item) => item.id === binaryAnswer)
       : grades.find((item) => item.id === grade);
-    const plusOffer = resolveSupportivePlusOffer({
-      activeDays: streakDays,
-      learningCycleWords: reviewedToday,
-      completedSessions,
-      firstCollectionCompleted: false,
-      meaningfulProgressReportReceived: false,
-    });
     return (
-      <main className="app-shell" data-testid="learnbox-app">
-        <section className="completion" aria-live="polite">
-          <Bobo expression="celebrate" className="bobo bobo-completion" priority />
-          <p className="eyeline">یک قدم آرام و پیوسته</p>
-          <h1 ref={completionHeadingRef} tabIndex={-1}>
-            آفرین، ثبت شد.
-          </h1>
-          <p>{response?.detail}</p>
-          {!plusOfferDismissed ? (
-            <SupportivePlusOffer
-              decision={plusOffer}
-              onDismiss={() => setPlusOfferDismissed(true)}
-            />
-          ) : null}
-          <button className="primary-button" onClick={() => setScreen('today')}>
-            بازگشت به امروز
-          </button>
-          {pendingReviewCount ? (
-            <p className="sync-status" role="status">
-              {reviewSyncBlocked
-                ? 'پاسخ‌های شما روی همین دستگاه ذخیره شده است، ولی در حال حاضر ثبت نمی‌شود. لطفاً بعداً دوباره تلاش کنید.'
-                : `${pendingReviewCount} پاسخ برای همگام‌سازی امن نگه‌داری شد.`}
-            </p>
-          ) : null}
-        </section>
-      </main>
+      <CompletionScreen
+        detail={response?.detail}
+        secondary={completionSecondary}
+        soundEnabled={soundEnabled}
+        headingRef={completionHeadingRef}
+        pendingReviewCount={pendingReviewCount}
+        reviewSyncBlocked={reviewSyncBlocked}
+        onToday={() => setScreen('today')}
+        onLeague={() => setScreen('league')}
+        onDismissOffer={() => {
+          setCompletionSecondary(
+            league && league.league.state !== 'opted_out' ? { kind: 'league', data: league } : null,
+          );
+          void fetch('/api/learner/completion-offer', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'dismiss' }),
+          }).catch(() => undefined);
+        }}
+      />
     );
   }
 

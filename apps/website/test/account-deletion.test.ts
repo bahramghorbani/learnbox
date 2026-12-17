@@ -50,6 +50,7 @@ describe('deletion plan ordering', () => {
       'user_badges',
       'league_members',
       'league_opt_outs',
+      'learner_completion_offer_cooldowns',
       'review_events',
       'card_schedules',
       'learner_reconciliation_cursors',

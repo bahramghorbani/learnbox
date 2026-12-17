@@ -68,6 +68,10 @@ const INVENTORY: Record<string, Entry> = {
     category: 'guarded',
     authMarker: 'authenticateLearner(request)',
   },
+  'app/api/learner/completion-offer/route.ts': {
+    category: 'guarded',
+    authMarker: 'authenticateLearner(request)',
+  },
   'app/api/learner/league/route.ts': {
     category: 'guarded',
     authMarker: 'authenticateLearner(request)',
