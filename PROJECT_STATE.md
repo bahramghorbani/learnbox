@@ -1,6 +1,15 @@
 # LearnBox stable project state
 
-**Last reviewed:** 2026-12-02 (subscription commerce repository merge; no Production change)
+**Last reviewed:** 2026-12-17 (learner v1.10.0 production cutover; historical snapshots below retain their original scope)
+
+## Current learner production — 2026-12-17
+
+- `learner/v1.10.0` runs on `app.learnboxapp.com` from commit `2ebb94ede9bfee22af8402110dca9a824b428366`; running image `sha256:0e2a0479b08899c395633a399175ce3fb19c386a5a5f3e9b27dccb9d06f41a6d` (healthy, restart count 0 at cutover; OCI revision and runtime SHA matched).
+- Migration `0085_completion_offer_cooldown` was rehearsed against a fresh restored copy, then applied on Production (ledger 85; new cooldown table 0 rows at cutover). Live users/cards/review-events counts were unchanged across the migration check. Backup `learnbox-20261217T200528Z.sql.gz` passed the restore drill with matching SHA-256 and same-window offsite sync reported success.
+- Public root and health returned 200; anonymous completion-offer POST returned 401 with `private, no-store`. The subscription offer remains hard-disabled by `completionOfferChannelVerified() === false`; no sales gate was enabled. The free Start pack was unchanged by the release. An authenticated learner completion journey still needs owner-device verification.
+- Rollback image `learnbox-app:rollback-pre-completion-2ebb94e` and compose backup `app/compose.yaml.bak-pre-completion-20261217T201734Z` are retained on the Iran host. Migration is forward-only; no automatic live-schema rollback.
+
+## Historical state snapshots (dated; not current release status)
 
 ## All-pack subscription commerce — merged, dormant
 
