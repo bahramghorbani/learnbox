@@ -1,7 +1,7 @@
 # LearnBox product status
 
 **Document role:** canonical, human-readable product and delivery status.
-**Last reviewed:** 2026-12-17 (learner v1.10.0 tagged; completion celebration merged, not deployed).
+**Last reviewed:** 2026-12-17 (learner v1.10.0 completion celebration deployed; subscription offer disabled).
 **Status vocabulary:**
 
 - **Implemented:** code or documented foundation exists.
@@ -12,15 +12,15 @@
 - **Planned:** approved direction, not implemented as a release feature.
 - **Out of scope:** not part of the current product release.
 
-## Learner completion celebration — 2026-12-17 (merged, not deployed)
+## Learner completion celebration — 2026-12-17 (deployed; offer dormant)
 
-- Learner PWA v1.10.0 tagged at commit `2ebb94ede9bfee22af8402110dca9a824b428366`.
+- Learner PWA v1.10.0 deployed from `2ebb94ede9bfee22af8402110dca9a824b428366` as image `sha256:0e2a0479b08899c395633a399175ce3fb19c386a5a5f3e9b27dccb9d06f41a6d`.
 - Animated completion screen, success sound (respects sound preference), and secondary card (League or subscription offer, mutually exclusive).
 - Migration 0085 adds `learner_completion_offer_cooldowns` table with server-authoritative 7-day show / 30-day dismiss policy.
 - Completion offer channel verification gate remains hard-disabled; no web-channel binding implemented yet.
 - Free Start pack `learnbox_start_a1_essentials` untouched and preserved.
 - Security review: clean. All required CI checks passed.
-- **Not deployed.** Awaiting separate deployment approval and web-channel binding implementation.
+- **Deployed.** Migration 0085 is applied (85 ledger rows; new table empty at cutover). App container was healthy, image source label and runtime SHA matched, public root/health returned 200, and anonymous completion-offer POST returned 401 with `private, no-store`. The free pack was not modified by this release; completing a real learner session still needs owner device verification. Subscription offer activation is separate and not part of this deploy.
 
 ## Native binding checkpoint (unmerged; subscription sales still blocked)
 
