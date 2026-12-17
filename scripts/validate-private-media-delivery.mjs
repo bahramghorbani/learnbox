@@ -141,7 +141,13 @@ for (const required of [
   }
 }
 
-const learnerSources = `${startMediaSource}\n${learnerPageSource}\n${learnerVisualSource}`;
+// The explicit checkout URL comparison is not a media source. Leave every other URL in the
+// learner shell subject to the same-origin media guard.
+const learnerMediaPageSource = learnerPageSource.replace(
+  "offer.checkoutUrl === 'https://checkout.learnboxapp.com/checkout'",
+  '',
+);
+const learnerSources = `${startMediaSource}\n${learnerMediaPageSource}\n${learnerVisualSource}`;
 if (/https?:\/\/|blob\.vercel-storage\.com/.test(learnerSources)) {
   throw new Error('Learner media code must use same-origin relative routes only.');
 }
