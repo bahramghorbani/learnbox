@@ -15,7 +15,7 @@ its deployment evidence belongs in `docs/release/` and its live facts in `PROJEC
 
 Release commit `2ebb94ede9bfee22af8402110dca9a824b428366`, tagged 2026-12-17.
 
-- **Completion screen**: Animated confetti celebration, success sound (respects app sound preference), accessible keyboard navigation, reduced-motion support.
+- **Completion screen**: Animated visual celebration (Bobo removed from this screen), short success sound only when app sound is on and replayable, reduced-motion CSS present.
 - **Secondary card**: League standings or subscription offer (mutually exclusive, never both).
 - **Migration 0085**: `learner_completion_offer_cooldowns` table with server-authoritative 7-day show / 30-day dismiss policy.
 - **Account deletion**: Cooldown table integrated into cascade.

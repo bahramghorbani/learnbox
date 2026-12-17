@@ -15,7 +15,7 @@
 ## Learner completion celebration — 2026-12-17 (merged, not deployed)
 
 - Learner PWA v1.10.0 tagged at commit `2ebb94ede9bfee22af8402110dca9a824b428366`.
-- Animated completion screen with confetti, success sound (respects sound preference), and secondary card (League or subscription offer, mutually exclusive).
+- Animated completion screen, success sound (respects sound preference), and secondary card (League or subscription offer, mutually exclusive).
 - Migration 0085 adds `learner_completion_offer_cooldowns` table with server-authoritative 7-day show / 30-day dismiss policy.
 - Completion offer channel verification gate remains hard-disabled; no web-channel binding implemented yet.
 - Free Start pack `learnbox_start_a1_essentials` untouched and preserved.
