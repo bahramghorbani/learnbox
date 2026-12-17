@@ -1,7 +1,7 @@
 # LearnBox product status
 
 **Document role:** canonical, human-readable product and delivery status.
-**Last reviewed:** 2026-12-03 (isolated checkout branch remains unmerged/dormant; broader historical inventory retained below).
+**Last reviewed:** 2026-12-17 (learner v1.10.0 tagged; completion celebration merged, not deployed).
 **Status vocabulary:**
 
 - **Implemented:** code or documented foundation exists.
@@ -11,6 +11,16 @@
 - **Blocked:** design/code exists but an external dependency prevents safe activation.
 - **Planned:** approved direction, not implemented as a release feature.
 - **Out of scope:** not part of the current product release.
+
+## Learner completion celebration — 2026-12-17 (merged, not deployed)
+
+- Learner PWA v1.10.0 tagged at commit `2ebb94ede9bfee22af8402110dca9a824b428366`.
+- Animated completion screen with confetti, success sound (respects sound preference), and secondary card (League or subscription offer, mutually exclusive).
+- Migration 0085 adds `learner_completion_offer_cooldowns` table with server-authoritative 7-day show / 30-day dismiss policy.
+- Completion offer channel verification gate remains hard-disabled; no web-channel binding implemented yet.
+- Free Start pack `learnbox_start_a1_essentials` untouched and preserved.
+- Security review: clean. All required CI checks passed.
+- **Not deployed.** Awaiting separate deployment approval and web-channel binding implementation.
 
 ## Native binding checkpoint (unmerged; subscription sales still blocked)
 

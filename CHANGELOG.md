@@ -11,6 +11,20 @@ continues that numbering under `learner/v…`. Admin Web's first release is `adm
 A deployment is not a release. A component may run in Production without appearing in this file;
 its deployment evidence belongs in `docs/release/` and its live facts in `PROJECT_STATE.md`.
 
+## learner/v1.10.0 — Review completion celebration (merged, not deployed)
+
+Release commit `2ebb94ede9bfee22af8402110dca9a824b428366`, tagged 2026-12-17.
+
+- **Completion screen**: Animated confetti celebration, success sound (respects app sound preference), accessible keyboard navigation, reduced-motion support.
+- **Secondary card**: League standings or subscription offer (mutually exclusive, never both).
+- **Migration 0085**: `learner_completion_offer_cooldowns` table with server-authoritative 7-day show / 30-day dismiss policy.
+- **Account deletion**: Cooldown table integrated into cascade.
+- **Subscription offer**: Fail-closed, account-scoped, channel-verified gate (currently hard-disabled).
+- Free Start pack `learnbox_start_a1_essentials` preserved and untouched.
+- Security review: clean. All required CI checks passed.
+
+**Not deployed.** Awaiting separate deployment approval and web-channel binding implementation.
+
 ## admin/v1.8.1 — Store panel hides archived packs (released 2026-12-09)
 
 Release commit `f140e25e4845d469adeb3361b1ea8ac0bac9d17f`, image
